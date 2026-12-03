@@ -45,14 +45,13 @@
   <img alt="OrangeVC 五层系统架构：访问、浏览器前端、模块化单体、数据与外部服务、工程交付；客服 C 为开发版" src="docs/assets/architecture/system-overview.svg" width="100%">
 </picture>
 
-- **接入路径：** Nginx 提供静态资源；Vue 在浏览器运行，REST / WebSocket 请求再经 Nginx 转发到后端。
-- **逻辑边界：** 三个核心模块与公共基础设施都在同一 Spring Boot 应用内，不是四个独立服务。
-- 
-第一个是核心业务模块，主要包括用户与权限管理、作品发布与审核、项目目录展示以及实时消息。我们采用 Controller、Service、Mapper 的分层架构，通过 MyBatis 完成数据库访问。
+- **接入路径：** 通过 Nginx 提供 HTTPS 接入和前端静态资源服务。前端使用 Vue 3，分别开发了用户端和管理后台，通过 REST API 和 WebSocket 与后端进行通信。
+- **逻辑边界：** 后端使用 Java 21 和 Spring Boot 3，主要可以分为三个模块。
+  第一个是核心业务模块，主要包括用户与权限管理、作品发布与审核、项目目录展示以及实时消息。我们采用 Controller、Service、Mapper 的分层架构，通过 MyBatis 完成数据库访问。
 
- 第二个是 AI 推荐模块，也是我接下来重点介绍的部分。我们通过 Spring AI 接入大模型和 Embedding 能力，使用 LangGraph4j 编排多轮推荐任务，并通过 Redis 的向量与文本检索能力实现混合召回、候选筛选和证据核验。
+  第二个是 AI 推荐模块，也是我接下来重点介绍的部分。我们通过 Spring AI 接入大模型和 Embedding 能力，使用 LangGraph4j 编排多轮推荐任务，并通过 Redis 的向量与文本检索能力实现混合召回、候选筛选和证据核验。
  
- 第三个是后台任务模块。由于平台需要持续从 GitHub 获取项目数据，所以我们使用 Spring Scheduler 进行定时调度，并构建了基于 MySQL 的持久化任务队列，支持任务的幂等入队、原子抢占、失败重试和异常恢复。。
+  第三个是后台任务模块。由于平台需要持续从 GitHub 获取项目数据，所以我们使用 Spring Scheduler 进行定时调度，并构建了基于 MySQL 的持久化任务队列，支持任务的幂等入队、原子抢占、失败重试和异常恢复。。
 - **工程支撑：** 图底的 Compose、Flyway、发布和检查支撑交付，不是每次业务请求必须经过的节点。
 
 源码入口：[WebMvcConfiguration](orange-server/src/main/java/com/orangejd/server/config/WebMvcConfiguration.java) · [业务服务](orange-server/src/main/java/com/orangejd/server/service) · [任务中心](orange-server/src/main/java/com/orangejd/server/foundation/task) · [客服 C 版本边界](docs/architecture/CUSTOMER_AGENT.md)
