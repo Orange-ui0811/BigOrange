@@ -87,6 +87,8 @@ flowchart LR
 源码：[Controller](orange-server/src/main/java/com/orangejd/server/controller/app/AppWorkController.java) · [Service](orange-server/src/main/java/com/orangejd/server/service/impl/WorkServiceImpl.java) · [Mapper](orange-server/src/main/java/com/orangejd/server/mapper/WorkMapper.java) · [DTO](orange-pojo/src/main/java/com/orangejd/pojo/dto/WorkCreateDTO.java) · [Entity](orange-pojo/src/main/java/com/orangejd/pojo/entity/Work.java) · [VO](orange-pojo/src/main/java/com/orangejd/pojo/vo/WorkDetailVO.java)
 
 ### 3.2 实时消息：认证、持久化与在线推送
+当用户发送消息时，前端通过 HTTP 请求调用消息接口，后端首先进行业务权限校验，将消息持久化到 MySQL，然后根据接收方的用户 ID 查找对应的 WebSocket Session，如果用户在线，就进行实时推送。
+如果用户离线，消息仍然保存在 MySQL 中，用户重新登录后可以查询历史消息。
 
 ```mermaid
 sequenceDiagram
