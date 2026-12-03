@@ -47,6 +47,7 @@
 
 - **接入路径：** 通过 Nginx 提供 HTTPS 接入和前端静态资源服务。前端使用 Vue 3，分别开发了用户端和管理后台，通过 REST API 和 WebSocket 与后端进行通信。
 - **逻辑边界：** 后端使用 Java 21 和 Spring Boot 3，主要可以分为三个模块。
+  
   第一个是核心业务模块，主要包括用户与权限管理、作品发布与审核、项目目录展示以及实时消息。我们采用 Controller、Service、Mapper 的分层架构，通过 MyBatis 完成数据库访问。
 
   第二个是 AI 推荐模块，也是我接下来重点介绍的部分。我们通过 Spring AI 接入大模型和 Embedding 能力，使用 LangGraph4j 编排多轮推荐任务，并通过 Redis 的向量与文本检索能力实现混合召回、候选筛选和证据核验。
