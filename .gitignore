@@ -42,7 +42,16 @@ id_ed25519
 build/
 release/
 .tmp/
-docs/assets/
+docs/assets/*
+# Keep only the reviewed README architecture artwork eligible for version control.
+!docs/assets/architecture/
+docs/assets/architecture/*
+!docs/assets/architecture/system-overview.svg
+!docs/assets/architecture/system-overview-light.svg
+!docs/assets/architecture/hybrid-retrieval.svg
+!docs/assets/architecture/hybrid-retrieval-light.svg
+!docs/assets/architecture/deployment-comparison.svg
+!docs/assets/architecture/deployment-comparison-light.svg
 **/node_modules/
 **/dist/
 **/target/

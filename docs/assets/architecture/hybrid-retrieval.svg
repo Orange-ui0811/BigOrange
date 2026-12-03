@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1430" viewBox="0 0 1200 1430" role="img" aria-labelledby="title description">
+<title id="title">客服 C 开发版：离线知识构建与在线混合检索</title>
+<desc id="description">上部为 README 处理、结构分块、bge-m3 向量化和 Redis 索引，元数据与原文版本一并保留。下部按用户有效需求规划查询，逻辑展开 HNSW、中文 BM25、项目名称三路召回，校验活动版本后按仓库聚合排名，先可选项目重排，再在最多十二个项目窗口内初筛计数，至多交接五个，限定项目取证和可选片段重排，再核验条件与证据。名称不作为正文证据，交接数量不等于最终推荐数量。此图描述尚未随展示分支发布的客服 C 开发版。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#92979E"/></marker></defs>
+<rect width="1200" height="1430" fill="#181818"/>
+<g font-family="Arial, 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', sans-serif">
+<text x="56" y="66" font-size="36" font-weight="700" fill="#F2F3F5" text-anchor="start">混合检索与证据核验</text>
+<rect id="status" x="922" y="28" width="222" height="52" rx="14" fill="#322544" stroke="#9160D6" stroke-width="2.5"/>
+<text data-container="status" x="1033" y="63" font-size="24" font-weight="600" fill="#F2F3F5" text-anchor="middle">客服 C · 开发版</text>
+<text x="56" y="104" font-size="24" font-weight="400" fill="#BFC4CC" text-anchor="start">文档块召回 → 项目级融合 → 逐项目取证</text>
+<rect id="offline" x="28" y="130" width="1144" height="260" rx="22" fill="#191F24" stroke="#568FCA" stroke-width="2.5"/>
+<text data-container="offline" x="56" y="178" font-size="30" font-weight="600" fill="#F2F3F5" text-anchor="start">01  离线知识构建</text>
+<rect id="off0" x="56" y="215" width="252" height="96" rx="16" fill="#252729" stroke="#81858B" stroke-width="2.5"/>
+<rect id="off1" x="334" y="215" width="252" height="96" rx="16" fill="#252729" stroke="#81858B" stroke-width="2.5"/>
+<rect id="off2" x="612" y="215" width="252" height="96" rx="16" fill="#252729" stroke="#81858B" stroke-width="2.5"/>
+<rect id="off3" x="890" y="215" width="252" height="96" rx="16" fill="#1D2D3B" stroke="#568FCA" stroke-width="2.5"/>
+<text data-container="off0" x="182" y="255" font-size="26" font-weight="600" fill="#F2F3F5" text-anchor="middle">GitHub README</text>
+<text data-container="off0" x="182" y="287" font-size="22" font-weight="400" fill="#BFC4CC" text-anchor="middle">项目资料来源</text>
+<text data-container="off1" x="460" y="255" font-size="26" font-weight="600" fill="#F2F3F5" text-anchor="middle">文档处理与切块</text>
+<text data-container="off1" x="460" y="287" font-size="22" font-weight="400" fill="#BFC4CC" text-anchor="middle">原文版本 / 元数据</text>
+<text data-container="off2" x="738" y="255" font-size="28" font-weight="600" fill="#F2F3F5" text-anchor="middle">bge-m3</text>
+<text data-container="off2" x="738" y="287" font-size="22" font-weight="400" fill="#BFC4CC" text-anchor="middle">1024 维 Embedding</text>
+<text data-container="off3" x="1016" y="255" font-size="27" font-weight="600" fill="#F2F3F5" text-anchor="middle">Redis 索引</text>
+<text data-container="off3" x="1016" y="287" font-size="22" font-weight="400" fill="#BFC4CC" text-anchor="middle">向量 + 中文词法</text>
+<path d="M308 263 H330" fill="none" stroke="#92979E" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M586 263 H608" fill="none" stroke="#92979E" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M864 263 H886" fill="none" stroke="#92979E" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M460 311 V340 H1016 V315" fill="none" stroke="#92979E" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<text data-container="offline" x="738" y="371" font-size="22" font-weight="400" fill="#BFC4CC" text-anchor="middle">元数据随片段一并入库</text>
+<rect id="online" x="28" y="422" width="1144" height="980" rx="22" fill="#191F24" stroke="#9160D6" stroke-width="2.5"/>
+<text data-container="online" x="56" y="468" font-size="30" font-weight="600" fill="#F2F3F5" text-anchor="start">02  在线检索</text>
+<text data-container="online" x="1144" y="468" font-size="21" font-weight="400" fill="#BFC4CC" text-anchor="end">三路为逻辑通道，不表示线程并行</text>
+<rect id="needs" x="56" y="510" width="500" height="88" rx="16" fill="#252729" stroke="#81858B" stroke-width="2.5"/>
+<rect id="plan" x="644" y="510" width="500" height="88" rx="16" fill="#322544" stroke="#9160D6" stroke-width="2.5"/>
+<text data-container="needs" x="306" y="562" font-size="28" font-weight="500" fill="#F2F3F5" text-anchor="middle">用户有效需求</text>
+<text data-container="plan" x="894" y="562" font-size="28" font-weight="600" fill="#F2F3F5" text-anchor="middle">Query Plan · 查询规划</text>
+<path d="M556 554 H640" fill="none" stroke="#92979E" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M894 598 V626 H232 V648" fill="none" stroke="#92979E" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M600 626 V648" fill="none" stroke="#92979E" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M894 626 H968 V648" fill="none" stroke="#92979E" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect id="route0" x="56" y="652" width="352" height="108" rx="16" fill="#1D2D3B" stroke="#568FCA" stroke-width="2.5"/>
+<rect id="route1" x="424" y="652" width="352" height="108" rx="16" fill="#1D2D3B" stroke="#568FCA" stroke-width="2.5"/>
+<rect id="route2" x="792" y="652" width="352" height="108" rx="16" fill="#252729" stroke="#81858B" stroke-width="2.5"/>
+<text data-container="route0" x="232" y="694" font-size="27" font-weight="600" fill="#F2F3F5" text-anchor="middle">HNSW 向量检索</text>
+<text data-container="route0" x="232" y="732" font-size="22" font-weight="400" fill="#BFC4CC" text-anchor="middle">语义相关文档块</text>
+<text data-container="route1" x="600" y="694" font-size="27" font-weight="600" fill="#F2F3F5" text-anchor="middle">中文 BM25</text>
+<text data-container="route1" x="600" y="732" font-size="22" font-weight="400" fill="#BFC4CC" text-anchor="middle">正文词法命中</text>
+<text data-container="route2" x="968" y="694" font-size="27" font-weight="600" fill="#F2F3F5" text-anchor="middle">项目名称检索</text>
+<text data-container="route2" x="968" y="732" font-size="22" font-weight="400" fill="#BFC4CC" text-anchor="middle">身份线索，不作正文证据</text>
+<path d="M232 760 V796 H306" fill="none" stroke="#92979E" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M600 760 V796 H306" fill="none" stroke="#92979E" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M968 760 V796 H600" fill="none" stroke="#92979E" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M306 796 V826" fill="none" stroke="#92979E" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect id="fusion" x="56" y="830" width="500" height="100" rx="16" fill="#322544" stroke="#9160D6" stroke-width="2.5"/>
+<rect id="rerank" x="644" y="830" width="500" height="100" rx="16" fill="#322544" stroke="#9160D6" stroke-width="2.5"/>
+<text data-container="fusion" x="306" y="869" font-size="27" font-weight="600" fill="#F2F3F5" text-anchor="middle">1  项目级 RRF 融合</text>
+<text data-container="fusion" x="306" y="906" font-size="22" font-weight="400" fill="#BFC4CC" text-anchor="middle">版本与范围校验 / 按仓库聚合</text>
+<text data-container="rerank" x="894" y="869" font-size="27" font-weight="600" fill="#F2F3F5" text-anchor="middle">2  可选项目重排</text>
+<text data-container="rerank" x="894" y="906" font-size="22" font-weight="400" fill="#BFC4CC" text-anchor="middle">失败保留原排序</text>
+<path d="M556 880 H640" fill="none" stroke="#92979E" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect id="handoff" x="56" y="972" width="500" height="100" rx="16" fill="#3B2D1A" stroke="#DC921E" stroke-width="2.5"/>
+<rect id="screen" x="644" y="972" width="500" height="100" rx="16" fill="#3B2D1A" stroke="#DC921E" stroke-width="2.5"/>
+<text data-container="screen" x="894" y="1011" font-size="27" font-weight="600" fill="#F2F3F5" text-anchor="middle">3  窗口内初筛与计数</text>
+<text data-container="screen" x="894" y="1048" font-size="22" font-weight="400" fill="#BFC4CC" text-anchor="middle">最多初筛 12 个；截断前确认计数</text>
+<text data-container="handoff" x="306" y="1011" font-size="27" font-weight="600" fill="#F2F3F5" text-anchor="middle">4  按排序交接名单</text>
+<text data-container="handoff" x="306" y="1048" font-size="22" font-weight="400" fill="#BFC4CC" text-anchor="middle">至多 5 个；不是最终推荐数量</text>
+<path d="M894 930 V968" fill="none" stroke="#92979E" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M644 1022 H560" fill="none" stroke="#92979E" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect id="evidence" x="56" y="1114" width="500" height="120" rx="16" fill="#1D2D3B" stroke="#568FCA" stroke-width="2.5"/>
+<rect id="verify" x="644" y="1114" width="500" height="120" rx="16" fill="#192B20" stroke="#27A65A" stroke-width="2.5"/>
+<text data-container="evidence" x="306" y="1158" font-size="27" font-weight="600" fill="#F2F3F5" text-anchor="middle">5  限定项目取证</text>
+<text data-container="evidence" x="306" y="1196" font-size="22" font-weight="400" fill="#BFC4CC" text-anchor="middle">可选片段重排 / 引用原文</text>
+<text data-container="verify" x="894" y="1158" font-size="27" font-weight="600" fill="#F2F3F5" text-anchor="middle">6  条件与证据核验</text>
+<text data-container="verify" x="894" y="1192" font-size="24" font-weight="500" fill="#F2F3F5" text-anchor="middle">正式卡 / 待核实备选</text>
+<text data-container="verify" x="894" y="1220" font-size="20" font-weight="400" fill="#BFC4CC" text-anchor="middle">最终数量受核验与来源范围影响</text>
+<path d="M306 1072 V1110" fill="none" stroke="#92979E" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M556 1174 H640" fill="none" stroke="#92979E" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect id="formula" x="56" y="1268" width="1088" height="102" rx="14" fill="#252729" stroke="#81858B" stroke-width="2.5"/>
+<text data-container="formula" x="600" y="1307" font-size="25" font-weight="500" fill="#F2F3F5" text-anchor="middle">项目分 = R(向量) + 0.2 × R(BM25) + 点名奖励</text>
+<text data-container="formula" x="600" y="1346" font-size="21" font-weight="400" fill="#BFC4CC" text-anchor="middle">R(r) = 1 / (60 + r)；未命中为 0；明确点名且名称通道命中时奖励 0.1</text>
+</g></svg>

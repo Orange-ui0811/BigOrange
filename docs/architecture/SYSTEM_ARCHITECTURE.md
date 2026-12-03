@@ -41,3 +41,18 @@ MyBatis 是应用内部数据访问组件，不是额外服务。Scheduler、执
 本次只发布 README 与设计文档，业务代码仍来自展示分支原基线。所有可点击源码链接均指向该分支实际存在的文件；**存在该文件不代表其中已包含本地 C 新增方法**。
 
 C 专属且尚未发布的文件以代码路径标识，不生成失效链接。图、公式、节点和测试说明基于本地核查；这些资料支持解释设计，但不能代替可复现的 C 代码发布。未来需要另外审核 C 代码、迁移、配置和测试，不能为方便展示把整份未审查的本地工作区直接推送。
+
+## 6. C 开发版尚未发布的配套内容
+
+2026-12-03 第二轮图示复核时，展示分支基线为 `0baaa305`。以下是本地增量与分支代码的主要差别，不是可省略的启动步骤：
+
+| 范围 | 尚未随展示分支发布的内容 |
+| --- | --- |
+| 理解与项目检索 | `CustomerVariant`、`CustomerUnderstanding`、`CustomerKnowledge`、`CustomerKnowledgeMapper` |
+| 判断与主 Agent | `CustomerJudge`、`CustomerQuestionPolicy`、`CustomerMainAgent` |
+| GitHub 取证 | `CustomerLiveFallback`、`CustomerGithubProjects`、`CustomerGithubSnapshotMapper` |
+| 数据迁移 | `V47__customer_variants.sql`、`V48__customer_github_snapshots.sql` |
+| 中文词法索引 | `scripts/prepare-c-lexical-index.ps1` 及 `RagBRedisStackRepository.customerRoutes` 等新增方法 |
+| 既有文件中的增量 | `CustomerStore`、`CustomerConversation`、`LangGraphCustomerEngine`、Mapper、配置、API、前端路由与界面中的 C 支持 |
+
+旧原型 `CustomerCRecommendation / CustomerCRequirementCheck / CustomerCSearchMode` 也存在于本地，但不是本页 U1 → U2 → Main 的主链路。不得只上传几个新增类就声称完成 C 发布，仍需审核配套配置、迁移、索引和测试。

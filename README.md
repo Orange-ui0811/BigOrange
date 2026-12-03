@@ -4,7 +4,7 @@ OrangeVC 面向学习者与项目创作者，连接**开源项目发现、作品
 
 仓库名为 **BigOrange**，产品名为 **OrangeVC**；`OrangeJD / orangejd` 是包名、构建与运维标识。平台采用 Java 与 Vue 的模块化单体架构；客服 C 将多轮需求管理、受控检索与证据核验分开实现。
 
-[项目与运行入口](#overview) · [总体架构](#architecture) · [技术栈](#stack) · [全栈业务](#business) · [客服 C 与检索](#agent) · [后台任务](#tasks) · [部署](#deployment) · [测试](#validation) · [启动](#quickstart) · [文档索引](#docs)
+[项目与运行入口](#overview) · [总体架构](#architecture) · [全栈业务](#business) · [客服 C](#agent) · [三路检索](#retrieval) · [后台任务](#tasks) · [部署](#deployment) · [技术栈](#stack) · [测试](#validation) · [启动](#quickstart) · [文档索引](#docs)
 
 <a id="overview"></a>
 
@@ -27,69 +27,35 @@ OrangeVC 面向学习者与项目创作者，连接**开源项目发现、作品
 
 下图是**一个 Spring Boot 应用内部的逻辑分工**，不是把每个方框部署成微服务。HTTPS 接入与生产服务形态依据运维文档；C 部分标明的是开发版能力。
 
-```mermaid
-flowchart TB
-  user["用户 / 管理员"] --> edge["Nginx · HTTPS"]
-  edge --> web["Vue 用户端 / 管理端"]
-  web -->|"REST / WebSocket 经 Nginx"| api
-  subgraph backend["Spring Boot 模块化单体"]
-    api["JWT 鉴权、REST API、WebSocket"] --> content["账号、作品、消息"]
-    api --> catalog["项目目录、榜单、趋势推荐"]
-    api --> agent["Customer Agent C：开发版"]
-    agent --> retrieval["共享知识索引与 C 项目检索"]
-    catalog --> scheduler["采集协调与持久化任务"]
-    scheduler --> worker["任务执行器 / GitHub 采集"]
-    content --> mapper["MyBatis"]
-    agent --> mapper
-    worker --> mapper
-  end
-  mapper --> db[("MySQL：业务、任务、原文与版本")]
-  retrieval --> db
-  retrieval --> redis[("Redis：向量与文本索引")]
-  worker -.-> github["GitHub API"]
-  agent -.-> model["LLM"]
-  retrieval -.-> embedding["Embedding / 可选 Reranker"]
-  content -.-> oss["OSS / 文件存储"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture/system-overview.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/architecture/system-overview-light.svg">
+  <img alt="OrangeVC 五层系统架构：访问、浏览器前端、模块化单体、数据与外部服务、工程交付；客服 C 为开发版" src="docs/assets/architecture/system-overview.svg" width="100%">
+</picture>
+
+- **接入路径：** Nginx 提供静态资源；Vue 在浏览器运行，REST / WebSocket 请求再经 Nginx 转发到后端。
+- **逻辑边界：** 三个核心模块与公共基础设施都在同一 Spring Boot 应用内，不是四个独立服务。
+- **开发状态：** AI 模块中的 C 流程标为开发版；共享框架和索引代码存在，不代表本分支能直接运行完整 C。
+- **工程支撑：** 图底的 Compose、Flyway、发布和检查支撑交付，不是每次业务请求必须经过的节点。
+
+源码入口：[WebMvcConfiguration](orange-server/src/main/java/com/orangejd/server/config/WebMvcConfiguration.java) · [业务服务](orange-server/src/main/java/com/orangejd/server/service) · [任务中心](orange-server/src/main/java/com/orangejd/server/foundation/task) · [客服 C 版本边界](docs/architecture/CUSTOMER_AGENT.md)
 
 采用模块化单体是已有[架构决策](docs/adr/0001-采用模块化单体.md)：当前规模下减少服务拆分、分布式调用和部署维护成本，同时通过分层和模块边界控制耦合。代价是共享进程的资源与故障边界，不能据此宣称已经具备多实例高可用。[展开模块职责与数据流 →](docs/architecture/SYSTEM_ARCHITECTURE.md)
 
-<a id="stack"></a>
-
-## 03 / 技术栈与项目结构
-
-| 层次 | 当前实现 |
-| --- | --- |
-| 后端与数据访问 | Java 21、Spring Boot 3.3.5、MyBatis 3.0.3、Flyway |
-| Agent 与模型 | Spring AI 1.0.0、LangGraph4j 1.8.27；C 固定走图引擎 |
-| 数据与检索 | MySQL；本地 Redis Stack，生产手册记载 Redis 8 系统服务；bge-m3 1024 维 |
-| 前端 | Vue 3.5、Element Plus 2.14、Vite 8、Pinia、Axios |
-| 交付 | Docker Compose、Nginx、HTTPS、systemd、Maven、前端自动检查 |
-
-版本以 [pom.xml](pom.xml) 和两端 [用户端](orange-web/package.json) / [管理端](orange-admin/package.json) 依赖文件为准。本地 Compose 使用 MySQL 8.4，不能与生产手册、CI 中的 MySQL 8.0 混写。
-
-```text
-orange-common/   共享结果、异常、身份上下文与工具
-orange-pojo/     Entity、DTO、VO
-orange-server/   API、业务、客服、检索、任务、SQL 与数据库迁移
-orange-web/      用户端
-orange-admin/    管理后台
-docs/architecture/   本文对应的详细设计与验证记录
-scripts/        构建、安装、系统服务与维护工具
-```
-
 <a id="business"></a>
 
-## 04 / 核心技术一：全栈业务开发
+## 03 / 核心技术一：全栈业务开发
 
 **业务问题：** 页面隐藏按钮不能代替权限控制；保存草稿、提交审核和展示结果也不应混为一次数据库写入。
 
-**技术设计：** Vue API 层发送请求，JWT 拦截器恢复身份，Controller 接收 DTO，Service 检查当前账号、作品归属和状态，Mapper 执行 SQL；Entity 表达持久化数据，VO 表达页面需要的结果。
+### 3.1 作品发布：从页面到数据库
+
+**技术设计：** Vue API 层发送 HTTP 请求，JWT 拦截器恢复身份，Spring MVC 将请求映射到 Controller 并接收 DTO，Service 检查当前账号、作品归属和状态，Mapper 执行 SQL；Entity 表达持久化数据，VO 表达页面需要的结果。
 
 ```mermaid
 flowchart LR
-  vue["Vue"] --> jwt["JWT"]
-  jwt --> controller["Controller"]
+  vue["Vue / Axios"] -->|"HTTP 请求"| jwt["JWT 拦截器"]
+  jwt --> controller["Controller / DTO"]
   controller --> service["Service"]
   service --> mapper["Mapper"]
   mapper --> mysql[("MySQL")]
@@ -97,9 +63,46 @@ flowchart LR
   vo --> vue
 ```
 
-**核心实现：** `POST /app/work` 对应 `AppWorkController.create → WorkServiceImpl.create`；后续 `POST /app/work/{id}/submit` 单独触发提交审核。客户端只提供业务参数，不能通过传入另一个用户 ID 获得他人的作品操作权限。
+- **请求与响应：** Spring MVC 将 JSON 绑定到 DTO；Service 处理业务，MyBatis 映射 Entity 与数据库记录，VO / Result 返回页面所需数据。图中响应箭头省略逐层返回，不表示 MySQL 直接生成 VO。
+- **草稿与审核：** `POST /app/work` 保存 DRAFT；`POST /app/work/{id}/submit` 另外检查归属和状态，再提交审核。
+- **身份与权限：** JWT 恢复身份，Service 再校验业务权限；客户端不能通过传入另一个用户 ID 获得他人的作品操作权限。
 
-实时消息先经 HTTP 接口持久化，再调用 WebSocket 推送。连接通过短时 ticket 建立；`ConcurrentHashMap` 保存本 JVM 中的在线 Session，离线用户仍从数据库读取历史。推送在事务方法返回前发生，**不是 afterCommit 事件**；多实例连接路由、可靠投递和提交后推送是后续改进方向。
+源码：[Controller](orange-server/src/main/java/com/orangejd/server/controller/app/AppWorkController.java) · [Service](orange-server/src/main/java/com/orangejd/server/service/impl/WorkServiceImpl.java) · [Mapper](orange-server/src/main/java/com/orangejd/server/mapper/WorkMapper.java) · [DTO](orange-pojo/src/main/java/com/orangejd/pojo/dto/WorkCreateDTO.java) · [Entity](orange-pojo/src/main/java/com/orangejd/pojo/entity/Work.java) · [VO](orange-pojo/src/main/java/com/orangejd/pojo/vo/WorkDetailVO.java)
+
+### 3.2 实时消息：认证、持久化与在线推送
+
+```mermaid
+sequenceDiagram
+    participant Receiver as 接收方浏览器
+    participant API as HTTP API
+    participant Redis as Redis
+    participant WS as WebSocketServer
+    participant Sender as 发送方浏览器
+    participant DB as MySQL
+    Receiver->>API: JWT 换取短时 ticket
+    API->>Redis: 保存账号绑定，TTL 30 秒
+    API-->>Receiver: 返回 ticket
+    Receiver->>WS: 建立连接，携带 ticket
+    WS->>Redis: Lua 核对账号并一次性消费
+    WS->>WS: 有效则写入 ConcurrentHashMap Session
+    Sender->>API: POST /app/message
+    API->>DB: 校验参与方，写消息并更新会话
+    API->>WS: sendToUser，仍在事务方法内
+    opt 接收方在线
+        WS-->>Receiver: 推送消息类型与会话 ID
+    end
+    API->>DB: 方法正常返回后，由 Spring 提交事务
+    API-->>Sender: HTTP 结果
+    Receiver->>API: 断线重连后，按会话读取历史
+    API->>DB: 校验归属并分页查询
+    API-->>Receiver: 返回历史消息
+```
+
+- ticket 绑定账号、仅使用一次，避免把长期 JWT 放进 WebSocket URL；无效 ticket 关闭连接。
+- `ConcurrentHashMap` 只保存当前 JVM 的在线 Session；离线不另建队列，历史消息以 MySQL 为准。
+- 推送发生在事务方法内部，不是 afterCommit；客户端可能早于提交刷新消息，也没有可靠投递回执。图中“推送后提交”体现这个现有边界。
+
+源码：[ticket](orange-server/src/main/java/com/orangejd/server/service/WebSocketTicketService.java) · [Session 与推送](orange-server/src/main/java/com/orangejd/server/websocket/WebSocketServer.java) · [消息事务](orange-server/src/main/java/com/orangejd/server/service/impl/MessageServiceImpl.java)
 
 | 模块 | 核心入口 | 职责 |
 | --- | --- | --- |
@@ -111,70 +114,75 @@ flowchart LR
 
 <a id="agent"></a>
 
-## 05 / 核心技术二：Customer Agent C 与混合检索
+## 04 / 核心技术二：Customer Agent C 与混合检索
 
 **业务问题：** 用户可能只知道技术方向，也可能在下一轮修改硬条件。直接“检索一次再生成答案”无法处理候选快照是否失效、应该追问什么、以及推荐理由有没有原文依据。
 
 **技术设计：** U1 管需求，U2 管检索，Java 管条件路由，判断 Agent 选择值得补充的信息，Main Agent 在限定项目内取证。模型提出结构化建议，服务端校验后才更新状态或接受卡片。
 
-### 5.1 客服 C 执行架构
+### 4.1 客服 C 执行架构（开发版）
 
 ```mermaid
-flowchart TD
-    U["用户输入或回答上一问"] --> C["U1：解析指代，更新本任务的五类需求"]
-    C --> R{"本轮如何继续"}
-    R -->|"找项目，新增或更改条件"| K["U2：重新检索、按项目去重、初筛"]
-    R -->|"先看看，需求未变且快照有效"| TOP["按原排序交接前五"]
-    R -->|"零结果后明确全部保留"| KEEP["确认保留条件，结束本轮"]
-    R -->|"项目详情或其他意图"| OLD["沿用详情、澄清或引导流程"]
-    K --> N{"Java：截断前候选数与检索状态"}
-    N -->|"超过 5 个"| JM["判断 Agent · 多候选：检查信息缺口与候选差异"]
-    JM -->|"有值得补充的信息"| ASK["只问一个问题，保存待回答事项"]
-    JM -->|"先看结果、已问两轮或没有有用问题"| TOP
-    TOP --> MAIN["Main Agent：按项目取证、核验、出卡"]
-    N -->|"1 至 5 个"| MAIN
-    N -->|"库内正常零命中"| JH["判断 Agent · 库内零命中：说明内部范围，保留条件"]
-    JH --> MAIN
-    N -->|"零个已确认，检索未完成"| ERR["说明未完成原因，保留条件"]
-    MAIN -->|"取得正式卡或待核实备选"| OUT["返回一次最终结果并保存"]
-    MAIN -->|"库内已查完，允许 GitHub 兜底"| GH["GitHub 搜索与仓库原文核验"]
-    GH -->|"取得正式卡或待核实备选"| OUT
-    MAIN -->|"仅查库内，正常查完仍无结果"| JF["判断 Agent · 最终无结果：是否建议调整一项条件"]
-    GH -->|"正常查完仍无可展示项目"| JF
-    GH -->|"限流、超时或资料未取全"| ERR
-    JF --> OUT
-    ERR --> OUT
-    ASK --> OUT
-    KEEP --> OUT
+flowchart TB
+  input["用户输入 / 回答上一问"] --> u1["U1：解析指代并更新需求"]
+  state[("本任务需求版本与历史")] <--> u1
+  u1 -->|"条件新增或修改"| u2["U2：查询、召回与项目初筛"]
+  u1 -->|"先看看；条件未变且快照有效"| snapshot["复用原快照前五"]
+  u2 --> route{"Java：数量与完成状态"}
+  route -->|"超过5项 / 正常零命中"| judge["判断 Agent"]
+  judge -->|"多候选：只问一个有效问题"| ask["保存待回答事项"]
+  judge -->|"不追问则交接前五 / 零结果范围说明"| main["Main Agent：按项目取证与核验"]
+  route -->|"1至5项"| main
+  snapshot --> main
+  route -->|"零项且未完成"| error["说明未完成；保留条件"]
+  main -->|"满足收束条件"| result["正式卡 / 待核实备选 / 范围说明"]
+  main -->|"无正式卡且允许外查"| github["GitHub 搜索与原文核验"]
+  github --> result
+  ask -->|"用户下一轮回答"| input
 ```
 
-取得备选不必然终止：允许外查、当前交接名单完成核验且无正式卡时，仍会尝试 GitHub；图中“库内已查完”指本轮交接名单，不表示初筛窗口或全库已经穷尽。
+- **状态先行：** U1 只应用经 Java 校验的需求变更；条件不变且快照有效时，“先看看”复用原名单。
+- **按候选分流：** 1–5 项直接取证；超过 5 项才考虑追问，每次只问一项。正常零命中做范围交接，未完成则保留条件并说明原因。
+- **结果分级：** Main Agent 限定项目核验，区分正式卡和待核实备选；只有备选时，仍可能按权限转 GitHub。
+- **图示范围：** 本图聚焦推荐主路径；详情、保留全部条件、最终查空判断及完整异常分支见[完整 C 流程图](docs/architecture/CUSTOMER_AGENT.md)。图中的“交接”不表示穷尽全库。
 
-### 5.2 多轮状态与上下文
+实现：`CustomerUnderstanding`、`CustomerKnowledge`、`CustomerJudge`、`CustomerMainAgent` 属于未发布的本地 C 增量；[节点与源码索引](docs/architecture/CUSTOMER_AGENT.md)区分这些增量与分支已有基础代码。
+
+### 4.2 多轮状态与上下文
 
 五类信息分别是**使用目的、项目方向、技术或组件、功能、使用条件**，并区分 HARD、SOFT、BACKGROUND。它们不是必须填满的表单。“我会 Java”是背景，“只接受 Java”才是硬限制。
 
-例如：`Python + Agent` → 新增 `MCP` → 将 `Python` 替换为 `Java`，语言改变但 MCP 保留；有效条件改变后递增需求版本，旧检索快照不能继续冒充新条件的结果。相反，“先看看”没有新增条件且快照有效时，应复用原排序前五。
-
-最近原话、摘要、待回答问题、需求事件和候选快照各有职责；图检查点是执行记录，**不等于完整业务状态，也不保证重启后自动续跑**。当前恢复路径会将未完成运行标为中断。[展开节点、需求字段与状态图 →](docs/architecture/CUSTOMER_AGENT.md)
-
-### 5.3 混合检索与项目取证
-
 ```mermaid
-flowchart LR
-  query["有效需求"] --> recall["三路召回"]
-  recall --> rank["项目融合 / 重排"]
-  rank --> screen["初筛计数"]
-  screen --> scoped["限定项目取证"]
-  scoped --> check["逐项核验"]
-  check --> cards["正式卡 / 备选"]
+flowchart TB
+  first["推荐 Python Agent 项目"] --> v1["需求 v1：Python + Agent"]
+  v1 --> second["还需要支持 MCP"]
+  second --> v2["需求 v2：新增 MCP；v1 候选失效"]
+  v2 --> third["将 Python 改为 Java"]
+  third --> v3["需求 v3：Java + Agent + MCP；v2 候选失效"]
 ```
 
-C 当前走 `CustomerKnowledge → customerRoutes`，复用共享知识基础设施，并非重命名旧检索链。文档按结构分块，使用 bge-m3 1024 维向量；C 正文检索明确启用 Redis 中文 BM25。名称命中只提供身份线索，不直接成为事实证据。
+- **版本变化：** 这是逻辑示例，不是实机对话结果；有效条件改变才递增版本。第三轮替换语言但保留 MCP，旧版本快照失效。
+- **候选复用：** “先看看”没有新增条件且快照有效时，不增加需求版本，也不重做全库查询。
+- **状态边界：** 最近原话、摘要、待回答问题、需求事件和候选快照各有职责；图检查点不等于完整业务状态，重启后当前恢复路径会将未完成运行标为中断。
 
-项目级融合为 `R(vector) + 0.2 × R(BM25) + 点名奖励`，其中 `R(r)=1/(60+r)`，该路未命中为 0；明确点名且名称通道命中时奖励 0.1。可选重排失败整体保留原序。**初筛计数、交接前五和最终出卡是三个阶段，不能混为一个 TopK。**
+实现：本地 C 增量 `CustomerUnderstanding / CustomerStore`；[展开源码状态、需求字段与状态图 →](docs/architecture/CUSTOMER_AGENT.md)
 
-“Java”可由元数据支持，“MCP 用法”需要具体正文，“仓库名字含 Local”不能证明离线部署。证据绑定文档、版本、片段、哈希和原文偏移；未知不等于满足，未完成不等于无结果。[展开离线构建、融合数值例子和证据图 →](docs/architecture/HYBRID_RETRIEVAL.md)
+<a id="retrieval"></a>
+
+### 4.3 混合检索与项目取证
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture/hybrid-retrieval.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/architecture/hybrid-retrieval-light.svg">
+  <img alt="客服 C 开发版混合检索：上方离线知识构建，下方三路块级召回、项目融合与重排、初筛计数、交接和证据核验" src="docs/assets/architecture/hybrid-retrieval.svg" width="100%">
+</picture>
+
+- **两种粒度：** 三条逻辑路线召回的是文档块，按仓库身份聚合后才计算项目分；当前三路调用顺序执行，不宣称并发提速。
+- **真实顺序：** C 在项目级融合之后进行可选代表片段重排，再进入窗口初筛；取证阶段还可单独重排片段。
+- **融合公式：** `R(vector) + 0.2 × R(BM25) + nameBonus`；`R(r)=1/(60+r)`，缺失路线贡献 0。明确点名、身份匹配且 NAME 命中时 `nameBonus=0.1`，不是旧公式里的名称名次加权项。
+- **数量与证据：** 初筛计数在交接前截断之前完成，交接至多 5 项不等于最终 5 张卡；名称、相关性分值不能证明功能，未知条件必须保留未知。
+
+C 实现入口是本地 `CustomerKnowledge → RagBRedisStackRepository.customerRoutes`。[共享 Redis 适配器](orange-server/src/main/java/com/orangejd/server/ragb/retrieval/RagBRedisStackRepository.java)和[重排器](orange-server/src/main/java/com/orangejd/server/ragb/retrieval/RagBReranker.java)在分支内可查看，但 C 新方法未发布；完整公式、索引准备和引用字段见[混合检索详解](docs/architecture/HYBRID_RETRIEVAL.md)。
 
 | 层次 | 核心实现 | 代码状态与阅读入口 |
 | --- | --- | --- |
@@ -198,26 +206,81 @@ C 当前走 `CustomerKnowledge → customerRoutes`，复用共享知识基础设
 
 <a id="tasks"></a>
 
-## 06 / 核心技术三：数据采集与持久化后台任务
+## 05 / 核心技术三：数据采集与持久化后台任务
 
 **业务问题：** 外部 API 会失败，进程可能中断，调度器也可能重复触发。只有定时器和进程内线程，无法说明任务是否完成或是否应重试。
 
 **技术设计：** Scheduler 按业务键入队；MySQL 条件 UPDATE 原子抢占，Spring 管理的线程池执行 Handler；心跳续租、结果落库、失败退避和过期恢复分别处理不同故障。
 
+### 5.1 领取与执行
+
 ```mermaid
-flowchart LR
-  trigger["定时 / 手动触发"] --> queue[("任务表")]
-  queue --> claim["原子抢占"]
-  claim --> pool["线程池"]
-  pool --> handler["Handler"]
-  handler --> github["GitHub REST API"]
-  github --> snapshot["处理与快照"]
-  snapshot --> db[("业务库")]
-  handler --> result["结果 / 重试"]
-  result --> queue
+flowchart TB
+    scheduler["Scheduler / 业务入口"] --> enqueue["幂等入队：类型 + 业务键"]
+    enqueue --> table[("MySQL system_task")]
+    table --> dispatcher["Dispatcher：到期扫描"]
+    dispatcher --> claim["条件 UPDATE 原子抢占"]
+    claim --> executor["Executor 线程池"]
+    executor --> handler["TaskHandler"]
+    handler --> github["GitHub REST API"]
+    github --> records[("MySQL 项目与榜单快照")]
+    handler --> result["记录结果与任务状态"]
+    result --> table
 ```
 
-**核心实现：** 任务有 PENDING、RUNNING、RETRY_WAIT、SUCCEEDED、FAILED、CANCELLED；抢占先增加 attempts，失败退避为 `min(1800, 15 × 2^min(attempts,7))` 秒。榜单、新手目录、README 同步的重试次数和刷新周期并不相同。榜单默认上海时区周一 02:00；“week”查询是近期推送仓库按总 stars 排序，**不是计算一周增星量**。
+- 唯一业务键避免重复入队；找到待办并不等于领取成功，只有条件 UPDATE 影响一行才提交到线程池。
+- Dispatcher 默认 2 秒扫描，单批 20 条；线程池负责执行，Handler 负责具体采集与结果写入。
+- 榜单请求和持久化任务各有自己的重试策略；入队去重不能保证外部副作用恰好一次。
+
+源码：[调度与线程池提交](orange-server/src/main/java/com/orangejd/server/foundation/task/SystemTaskService.java) · [原子抢占 SQL](orange-server/src/main/java/com/orangejd/server/foundation/task/SystemTaskMapper.java) · [线程池配置](orange-server/src/main/java/com/orangejd/server/foundation/task/TaskExecutionConfiguration.java)
+
+### 5.2 心跳、过期恢复与失败退避
+
+```mermaid
+flowchart TB
+    worker["Worker 执行"] --> heartbeat["心跳续租"]
+    heartbeat --> lease["RUNNING 租约有效"]
+    worker --> crash["异常退出 / 停止心跳"]
+    crash --> expiry["租约过期"]
+    expiry --> scan["过期任务扫描"]
+    scan --> retry["RETRY_WAIT"]
+    worker -->|"可重试异常"| backoff["记录错误与退避时间"]
+    backoff --> retry
+    retry --> dispatch["到期重新领取"]
+    dispatch --> worker
+```
+
+- 30 秒心跳将当前 Worker 所属任务的租约续至 120 秒；60 秒恢复扫描处理过期且未请求取消的任务。
+- 失败退避为 `min(1800, 15 × 2^min(attempts,7))` 秒；领取已递增 attempts，因此首次失败通常等待 30 秒。
+- 恢复意味着重新执行 Handler，不是恢复其任意内部指令；当前缺少完成写入的 fencing，旧 Worker 恢复后仍有重复副作用风险。
+
+源码：[heartbeat / recoverStaleTasks](orange-server/src/main/java/com/orangejd/server/foundation/task/SystemTaskService.java) · [heartbeatWorker / recoverStale](orange-server/src/main/java/com/orangejd/server/foundation/task/SystemTaskMapper.java)
+
+<details>
+<summary>任务状态机：成功、重试、失败与取消</summary>
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING
+    PENDING --> RUNNING: 到期，抢占成功
+    RETRY_WAIT --> RUNNING: 到期，重新抢占
+    RUNNING --> SUCCEEDED: 正常完成且未取消
+    RUNNING --> RETRY_WAIT: 可重试异常、过期租约或线程池拒绝
+    RUNNING --> FAILED: 尝试耗尽或缺少 Handler
+    PENDING --> CANCELLED: 请求取消
+    RETRY_WAIT --> CANCELLED: 请求取消
+    RUNNING --> CANCELLED: 执行前检测或异常收尾
+```
+
+- 六个状态均来自真实任务表；“重试等待”和“最终失败”不是同一状态。
+- 运行中取消是合作式处理，不强制终止已经发出的外部请求。
+- 当前存在“Handler 正常返回后才发现取消，采集运行结束但任务行仍 RUNNING”的分支；不能把图中的取消边理解成所有取消都已完整收尾。
+
+源码：[状态更新 SQL](orange-server/src/main/java/com/orangejd/server/foundation/task/SystemTaskMapper.java) · [执行与取消分支](orange-server/src/main/java/com/orangejd/server/foundation/task/SystemTaskService.java)
+
+</details>
+
+采集节奏仍按任务分别配置：榜单默认上海时区周一 02:00；“week”是近期推送仓库按总 stars 排序，不是周增星差值。其他目录刷新周期与重试次数见[后台任务详解](docs/architecture/BACKGROUND_TASKS.md)。
 
 | 模块 | 源码 | 职责 |
 | --- | --- | --- |
@@ -230,11 +293,27 @@ flowchart LR
 
 <a id="deployment"></a>
 
-## 07 / 核心技术四：部署与工程交付
+## 06 / 核心技术四：部署与工程交付
 
 **业务问题：** 本地能运行不等于服务器能重复部署；应用包回退也不等于数据库回退。
 
 **技术设计：** 本地 Compose 编排五个服务；生产按手册使用 Nginx、HTTPS 与 systemd。构建生成版本清单与哈希，安装前检查资源和配置，再替换应用并执行健康验证；Flyway 管理结构版本。
+
+### 6.1 本地与生产部署对照
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture/deployment-comparison.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/architecture/deployment-comparison-light.svg">
+  <img alt="左侧为本地五服务 Docker Compose，右侧为生产 Linux 运维方案；区分浏览器直连与 Nginx 代理" src="docs/assets/architecture/deployment-comparison.svg" width="100%">
+</picture>
+
+- 本地五个容器是 web、admin、backend、mysql、redis；浏览器从 Vite 获取页面后，自行向映射的后端地址发请求，不由 Vue 静态服务执行请求。
+- 生产图依据运维手册，Nginx 提供静态资源并代理 API/WS，systemd 管理 JAR；本次没有实时验证生产机器。
+- MySQL/Redis 的存储卷、原生系统服务和应用文件备份分别有不同生命周期；安装脚本备份应用文件，不自动备份或回滚数据库。
+
+源码：[Compose](compose.local.yml) · [Nginx](nginx.conf) · [systemd](scripts/orangejd.service) · [运维手册](docs/当前生产部署与运维手册.md)
+
+### 6.2 版本发布
 
 ```mermaid
 flowchart LR
@@ -247,7 +326,9 @@ flowchart LR
   health -->|"失败"| restore["应用恢复"]
 ```
 
-本地只有 MySQL、Redis 配置了健康检查；前端等待后端容器启动，不保证 API 已就绪。生产手册记录 Redis 8 系统服务，而不是本地 Redis Stack 容器。**数据库备份是独立前置操作**，不能因为安装脚本备份了 JAR、前端和配置，就声称它自动备份了数据库。
+- **可追溯发布：** 构建产物包含版本清单与哈希，安装前执行资源、配置和包校验；启动后检查服务健康。
+- **启动不等于就绪：** 本地只有 MySQL、Redis 配置了健康检查，前端等待后端容器启动，不保证 API 已就绪。
+- **恢复边界：** 数据库备份是独立前置操作；安装脚本备份应用文件，不自动备份或回滚数据库。
 
 | 入口 | 实现职责 |
 | --- | --- |
@@ -257,6 +338,30 @@ flowchart LR
 | [迁移目录](orange-server/src/main/resources/db/migration) | Flyway 版本与结构变更 |
 
 **取舍与边界：** 此流程适合当前单体部署；没有执行本次生产发布或实时服务器检查，不将部署手册当作在线验收报告。[展开本地、生产与发布架构 →](docs/architecture/DEPLOYMENT.md)
+
+<a id="stack"></a>
+
+## 07 / 技术栈与项目结构
+
+| 层次 | 当前实现 |
+| --- | --- |
+| 后端与数据访问 | Java 21、Spring Boot 3.3.5、MyBatis 3.0.3、Flyway |
+| Agent 与模型 | Spring AI 1.0.0、LangGraph4j 1.8.27；C 固定走图引擎 |
+| 数据与检索 | MySQL；本地 Redis Stack，生产手册记载 Redis 8 系统服务；bge-m3 1024 维 |
+| 前端 | Vue 3.5、Element Plus 2.14、Vite 8、Pinia、Axios |
+| 交付 | Docker Compose、Nginx、HTTPS、systemd、Maven、前端自动检查 |
+
+版本以 [pom.xml](pom.xml) 和两端 [用户端](orange-web/package.json) / [管理端](orange-admin/package.json) 依赖文件为准。本地 Compose 使用 MySQL 8.4，不能与生产手册、CI 中的 MySQL 8.0 混写。
+
+```text
+orange-common/   共享结果、异常、身份上下文与工具
+orange-pojo/     Entity、DTO、VO
+orange-server/   API、业务、客服、检索、任务、SQL 与数据库迁移
+orange-web/      用户端
+orange-admin/    管理后台
+docs/architecture/   本文对应的详细设计与验证记录
+scripts/        构建、安装、系统服务与维护工具
+```
 
 <a id="tradeoffs"></a>
 
@@ -280,9 +385,9 @@ flowchart LR
 
 ## 09 / 测试、评测与系统验证
 
-2026-12-03 在 **Java 21.0.7 / Maven 3.9.12** 下，对本地工作区执行 8 个选定测试类：**73 项通过，0 失败、0 错误、0 跳过**。覆盖 C 的判断、初筛、主 Agent、理解校验，以及融合公式、重排回退和任务服务。依赖主要使用替身或本机测试服务，不能用这些结果证明真实模型推荐质量或生产性能。
+前一轮（2026-12-03 14:37）在 **Java 21.0.7 / Maven 3.9.12** 下，对本地工作区执行 8 个选定测试类：**73 项通过，0 失败、0 错误、0 跳过**。覆盖 C 的判断、初筛、主 Agent、理解校验，以及融合公式、重排回退和任务服务。依赖主要使用替身或本机测试服务，不能用这些结果证明真实模型推荐质量或生产性能。
 
-测试基线为 `cb451d44` 加本地未提交的 C 增量，不等于展示分支提交可直接复现全部 C 测试。命令、各类结果、CI 与未执行范围见[验证记录](docs/architecture/VALIDATION.md)。本次不沿用历史全量通过数量冒充新测试，也不将架构图称为部署证明。
+测试基线为 `cb451d44` 加本地未提交的 C 增量，不等于展示分支提交可直接复现全部 C 测试。命令、各类结果、CI 与未执行范围见[验证记录](docs/architecture/VALIDATION.md)。本轮只优化图示与文档，未重跑业务测试；上述 73 项仍是前一轮记录，不将架构图称为部署证明。
 
 <a id="limits"></a>
 

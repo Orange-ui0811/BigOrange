@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title description">
+  <title id="title">本地开发与生产部署对照；生产依据运维手册，未实时核验</title>
+  <desc id="description">左侧为五服务 Docker Compose：浏览器向 web 和 admin 的 Vite 开发服务获取页面，API 与 WebSocket 直接访问映射的 backend 地址；backend 连接 mysql 和 redis 容器，数据保存在命名卷。右侧为生产运维方案：浏览器通过 Nginx HTTPS 获取静态资源和代理 API WebSocket 请求，后端 JAR 由 systemd 管理，并访问 RDS MySQL、Redis 8 系统服务及 OSS、GitHub、模型服务。</desc>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#7F8994"/></marker></defs>
+  <rect width="1200" height="760" fill="#FAFBFC"/>
+  <g font-family="Arial, 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', sans-serif">
+  <text x="600" y="43" font-size="34" font-weight="700" fill="#20262E" text-anchor="middle">本地开发与生产部署</text>
+  <text x="600" y="78" font-size="22" font-weight="400" fill="#56616E" text-anchor="middle">生产依据运维手册，未实时核验</text>
+  <rect id="local" x="32" y="110" width="552" height="610" rx="22" fill="#F5F8FC" stroke="#397CBF" stroke-width="2.5"/>
+  <rect id="production" x="616" y="110" width="552" height="610" rx="22" fill="#F5F8FC" stroke="#397CBF" stroke-width="2.5"/>
+  <text data-container="local" x="308" y="151" font-size="30" font-weight="600" fill="#20262E" text-anchor="middle">本地 · Docker Compose</text>
+  <text data-container="production" x="892" y="151" font-size="30" font-weight="600" fill="#20262E" text-anchor="middle">生产 · Linux 运维方案</text>
+  <rect id="localBrowser" x="202" y="180" width="212" height="50" rx="14" fill="#F0F2F5" stroke="#8B949E" stroke-width="2.5"/>
+  <rect id="prodBrowser" x="786" y="180" width="212" height="50" rx="14" fill="#F0F2F5" stroke="#8B949E" stroke-width="2.5"/>
+  <text data-container="localBrowser" x="308" y="214" font-size="27" font-weight="500" fill="#20262E" text-anchor="middle">浏览器</text>
+  <text data-container="prodBrowser" x="892" y="214" font-size="27" font-weight="500" fill="#20262E" text-anchor="middle">浏览器</text>
+  <path d="M308 230 V268" fill="none" stroke="#7F8994" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M892 230 V268" fill="none" stroke="#7F8994" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text data-container="local" x="330" y="253" font-size="20" font-weight="400" fill="#56616E" text-anchor="start">页面</text>
+  <text data-container="production" x="914" y="253" font-size="20" font-weight="400" fill="#56616E" text-anchor="start">HTTPS</text>
+  <rect id="vite" x="126" y="268" width="364" height="66" rx="14" fill="#E5F3E9" stroke="#29874C" stroke-width="2.5"/>
+  <text data-container="vite" x="308" y="298" font-size="27" font-weight="500" fill="#20262E" text-anchor="middle">web / admin · Vite</text>
+  <text data-container="vite" x="308" y="323" font-size="21" font-weight="400" fill="#56616E" text-anchor="middle">两端开发服务</text>
+  <rect id="nginx" x="710" y="268" width="364" height="66" rx="14" fill="#F0F2F5" stroke="#8B949E" stroke-width="2.5"/>
+  <text data-container="nginx" x="892" y="298" font-size="27" font-weight="500" fill="#20262E" text-anchor="middle">Nginx / HTTPS</text>
+  <text data-container="nginx" x="892" y="323" font-size="21" font-weight="400" fill="#56616E" text-anchor="middle">两端静态资源 + 请求代理</text>
+  <path d="M202 205 H85 V423 H126" fill="none" stroke="#7F8994" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text data-container="local" x="110" y="373" font-size="22" font-weight="400" fill="#56616E" text-anchor="start">API / WS 直连</text>
+  <path d="M892 334 V388" fill="none" stroke="#7F8994" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text data-container="production" x="912" y="366" font-size="22" font-weight="400" fill="#56616E" text-anchor="start">API / WS 代理</text>
+  <rect id="devBackend" x="126" y="388" width="364" height="70" rx="14" fill="#E3EDF8" stroke="#397CBF" stroke-width="2.5"/>
+  <text data-container="devBackend" x="308" y="419" font-size="27" font-weight="500" fill="#20262E" text-anchor="middle">Spring Boot · dev</text>
+  <text data-container="devBackend" x="308" y="445" font-size="22" font-weight="400" fill="#56616E" text-anchor="middle">backend 容器</text>
+  <rect id="prodBackend" x="710" y="388" width="364" height="70" rx="14" fill="#E3EDF8" stroke="#397CBF" stroke-width="2.5"/>
+  <text data-container="prodBackend" x="892" y="419" font-size="27" font-weight="500" fill="#20262E" text-anchor="middle">Spring Boot JAR</text>
+  <text data-container="prodBackend" x="892" y="445" font-size="22" font-weight="400" fill="#56616E" text-anchor="middle">systemd 进程管理</text>
+  <path d="M308 458 V512" fill="none" stroke="#7F8994" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M892 458 V512" fill="none" stroke="#7F8994" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect id="localData" x="126" y="512" width="364" height="86" rx="14" fill="#F0F2F5" stroke="#8B949E" stroke-width="2.5"/>
+  <text data-container="localData" x="308" y="551" font-size="27" font-weight="600" fill="#20262E" text-anchor="middle">mysql / redis 容器</text>
+  <text data-container="localData" x="308" y="580" font-size="22" font-weight="400" fill="#56616E" text-anchor="middle">MySQL 8.4 / Redis Stack</text>
+  <rect id="prodData" x="710" y="512" width="364" height="86" rx="14" fill="#F0F2F5" stroke="#8B949E" stroke-width="2.5"/>
+  <text data-container="prodData" x="892" y="551" font-size="27" font-weight="600" fill="#20262E" text-anchor="middle">RDS MySQL / Redis 8</text>
+  <text data-container="prodData" x="892" y="580" font-size="22" font-weight="400" fill="#56616E" text-anchor="middle">托管数据库 / 系统服务</text>
+  <path d="M308 598 V644" fill="none" stroke="#7F8994" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M1074 423 H1127 V671 H1074" fill="none" stroke="#7F8994" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect id="volumes" x="126" y="644" width="364" height="54" rx="14" fill="#F0F2F5" stroke="#8B949E" stroke-width="2.5" stroke-dasharray="7 5"/>
+  <text data-container="volumes" x="308" y="679" font-size="25" font-weight="500" fill="#20262E" text-anchor="middle">MySQL / Redis 命名卷</text>
+  <rect id="external" x="710" y="644" width="364" height="54" rx="14" fill="#F0F2F5" stroke="#8B949E" stroke-width="2.5"/>
+  <text data-container="external" x="892" y="679" font-size="25" font-weight="500" fill="#20262E" text-anchor="middle">OSS / GitHub / 模型服务</text>
+  </g>
+</svg>

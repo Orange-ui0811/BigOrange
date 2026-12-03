@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1540" viewBox="0 0 1200 1540" role="img" aria-labelledby="title description">
+  <title id="title">OrangeVC 总体系统架构</title>
+  <desc id="description">用户通过 Nginx 的 HTTPS 入口加载 Vue 用户端或管理端；Vue 运行于浏览器，其 REST API 与 WebSocket 请求经 Nginx 转发至 Spring Boot 模块化单体。应用内部包含核心业务、AI 推荐、后台任务和公共基础设施。客服 C 标记为开发版，尚未随展示分支发布。MySQL、Redis 和外部服务支撑应用。底部工程交付能力不属于业务请求链路。</desc>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 Z" fill="#7F8994"/></marker></defs>
+  <rect width="1200" height="1540" fill="#FAFBFC"/>
+  <g font-family="Arial, 'Microsoft YaHei', 'Noto Sans CJK SC', 'PingFang SC', sans-serif">
+  <rect id="users" x="380" y="28" width="440" height="78" rx="18" fill="#F0F2F5" stroke="#8B949E" stroke-width="3"/>
+  <text data-container="users" x="600" y="78" font-size="32" font-weight="600" fill="#20262E" text-anchor="middle">用户 / 管理员</text>
+  <path d="M600 106 V146" fill="none" stroke="#7F8994" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect id="nginx" x="380" y="146" width="440" height="100" rx="18" fill="#F0F2F5" stroke="#8B949E" stroke-width="3"/>
+  <text data-container="nginx" x="600" y="190" font-size="32" font-weight="500" fill="#20262E" text-anchor="middle">Nginx / HTTPS</text>
+  <text data-container="nginx" x="600" y="223" font-size="22" font-weight="400" fill="#56616E" text-anchor="middle">静态资源服务 / 请求转发</text>
+  <path d="M600 246 V272 H320 V296" fill="none" stroke="#7F8994" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M600 272 H880 V296" fill="none" stroke="#7F8994" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect id="web" x="60" y="296" width="520" height="100" rx="18" fill="#E5F3E9" stroke="#29874C" stroke-width="3"/>
+  <rect id="admin" x="620" y="296" width="520" height="100" rx="18" fill="#E5F3E9" stroke="#29874C" stroke-width="3"/>
+  <text data-container="web" x="320" y="343" font-size="32" font-weight="500" fill="#20262E" text-anchor="middle">Vue 3 用户端</text>
+  <text data-container="admin" x="880" y="343" font-size="32" font-weight="500" fill="#20262E" text-anchor="middle">Vue 3 管理端</text>
+  <text data-container="web" x="320" y="375" font-size="22" font-weight="400" fill="#56616E" text-anchor="middle">运行于用户浏览器</text>
+  <text data-container="admin" x="880" y="375" font-size="22" font-weight="400" fill="#56616E" text-anchor="middle">运行于管理员浏览器</text>
+  <path d="M320 396 V422 H600" fill="none" stroke="#7F8994" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M880 396 V422 H600" fill="none" stroke="#7F8994" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M600 422 V492" fill="none" stroke="#7F8994" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="624" y="461" font-size="22" font-weight="400" fill="#56616E" text-anchor="start">REST / WebSocket 请求经 Nginx 转发</text>
+  <rect id="backend" x="28" y="492" width="1144" height="658" rx="26" fill="#F5F8FC" stroke="#397CBF" stroke-width="3"/>
+  <text data-container="backend" x="600" y="548" font-size="36" font-weight="700" fill="#20262E" text-anchor="middle">Spring Boot 3 · 模块化单体</text>
+  <rect id="access" x="56" y="584" width="1088" height="74" rx="16" fill="#E3EDF8"/>
+  <text data-container="access" x="600" y="632" font-size="30" font-weight="500" fill="#20262E" text-anchor="middle">REST API / JWT / WebSocket</text>
+  <rect id="business" x="56" y="688" width="352" height="322" rx="18" fill="#F5F8FC" stroke="#397CBF" stroke-width="3"/>
+  <text data-container="business" x="232" y="732" font-size="30" font-weight="700" fill="#20262E" text-anchor="middle">核心业务模块</text>
+  <rect id="businessItem0" x="72" y="784" width="320" height="42" rx="10" fill="#E3EDF8"/>
+  <text data-container="businessItem0" x="232" y="814" font-size="27" font-weight="400" fill="#20262E" text-anchor="middle">用户与权限</text>
+  <rect id="businessItem1" x="72" y="838" width="320" height="42" rx="10" fill="#E3EDF8"/>
+  <text data-container="businessItem1" x="232" y="868" font-size="27" font-weight="400" fill="#20262E" text-anchor="middle">作品发布与审核</text>
+  <rect id="businessItem2" x="72" y="892" width="320" height="42" rx="10" fill="#E3EDF8"/>
+  <text data-container="businessItem2" x="232" y="922" font-size="27" font-weight="400" fill="#20262E" text-anchor="middle">项目目录与展示</text>
+  <rect id="businessItem3" x="72" y="946" width="320" height="42" rx="10" fill="#E3EDF8"/>
+  <text data-container="businessItem3" x="232" y="976" font-size="27" font-weight="400" fill="#20262E" text-anchor="middle">消息与通知</text>
+  <rect id="ai" x="424" y="688" width="352" height="322" rx="18" fill="#F5F8FC" stroke="#8051BA" stroke-width="3"/>
+  <text data-container="ai" x="600" y="732" font-size="30" font-weight="700" fill="#20262E" text-anchor="middle">AI 推荐模块</text>
+  <text data-container="ai" x="600" y="762" font-size="20" font-weight="500" fill="#56616E" text-anchor="middle">Customer C · 开发版</text>
+  <rect id="aiItem0" x="440" y="784" width="320" height="42" rx="10" fill="#EEE5F8"/>
+  <text data-container="aiItem0" x="600" y="814" font-size="27" font-weight="400" fill="#20262E" text-anchor="middle">Spring AI</text>
+  <rect id="aiItem1" x="440" y="838" width="320" height="42" rx="10" fill="#EEE5F8"/>
+  <text data-container="aiItem1" x="600" y="868" font-size="27" font-weight="400" fill="#20262E" text-anchor="middle">LangGraph4j</text>
+  <rect id="aiItem2" x="440" y="892" width="320" height="42" rx="10" fill="#EEE5F8"/>
+  <text data-container="aiItem2" x="600" y="922" font-size="27" font-weight="400" fill="#20262E" text-anchor="middle">混合检索与重排</text>
+  <rect id="aiItem3" x="440" y="946" width="320" height="42" rx="10" fill="#EEE5F8"/>
+  <text data-container="aiItem3" x="600" y="976" font-size="27" font-weight="400" fill="#20262E" text-anchor="middle">条件与证据核验</text>
+  <rect id="jobs" x="792" y="688" width="352" height="322" rx="18" fill="#F5F8FC" stroke="#B87917" stroke-width="3"/>
+  <text data-container="jobs" x="968" y="732" font-size="30" font-weight="700" fill="#20262E" text-anchor="middle">后台任务模块</text>
+  <rect id="jobsItem0" x="808" y="784" width="320" height="42" rx="10" fill="#FBF0DB"/>
+  <text data-container="jobsItem0" x="968" y="814" font-size="27" font-weight="400" fill="#20262E" text-anchor="middle">Spring Scheduler</text>
+  <rect id="jobsItem1" x="808" y="838" width="320" height="42" rx="10" fill="#FBF0DB"/>
+  <text data-container="jobsItem1" x="968" y="868" font-size="27" font-weight="400" fill="#20262E" text-anchor="middle">持久化任务队列</text>
+  <rect id="jobsItem2" x="808" y="892" width="320" height="42" rx="10" fill="#FBF0DB"/>
+  <text data-container="jobsItem2" x="968" y="922" font-size="27" font-weight="400" fill="#20262E" text-anchor="middle">GitHub 数据采集</text>
+  <rect id="jobsItem3" x="808" y="946" width="320" height="42" rx="10" fill="#FBF0DB"/>
+  <text data-container="jobsItem3" x="968" y="976" font-size="27" font-weight="400" fill="#20262E" text-anchor="middle">重试与任务恢复</text>
+  <rect id="infrastructure" x="56" y="1034" width="1088" height="92" rx="16" fill="#E9EDF1"/>
+  <text data-container="infrastructure" x="600" y="1072" font-size="30" font-weight="600" fill="#20262E" text-anchor="middle">公共基础设施</text>
+  <text data-container="infrastructure" x="600" y="1106" font-size="26" font-weight="400" fill="#20262E" text-anchor="middle">MyBatis / 外部服务客户端 / 异常处理 / 审计</text>
+  <path d="M600 1150 V1184 H232 V1220" fill="none" stroke="#7F8994" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M600 1184 V1220" fill="none" stroke="#7F8994" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <path d="M600 1184 H968 V1220" fill="none" stroke="#7F8994" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <rect id="mysql" x="56" y="1220" width="352" height="142" rx="18" fill="#F0F2F5" stroke="#8B949E" stroke-width="3"/>
+  <text data-container="mysql" x="232" y="1267" font-size="32" font-weight="700" fill="#20262E" text-anchor="middle">MySQL</text>
+  <rect id="redis" x="424" y="1220" width="352" height="142" rx="18" fill="#F0F2F5" stroke="#8B949E" stroke-width="3"/>
+  <text data-container="redis" x="600" y="1267" font-size="32" font-weight="700" fill="#20262E" text-anchor="middle">Redis</text>
+  <rect id="external" x="792" y="1220" width="352" height="142" rx="18" fill="#F0F2F5" stroke="#8B949E" stroke-width="3"/>
+  <text data-container="external" x="968" y="1267" font-size="32" font-weight="700" fill="#20262E" text-anchor="middle">外部服务</text>
+  <text data-container="mysql" x="232" y="1321" font-size="26" font-weight="400" fill="#20262E" text-anchor="middle">业务 / 状态 / 任务</text>
+  <text data-container="redis" x="600" y="1321" font-size="26" font-weight="400" fill="#20262E" text-anchor="middle">缓存 / 向量与文本索引</text>
+  <text data-container="external" x="968" y="1305" font-size="24" font-weight="400" fill="#20262E" text-anchor="middle">GitHub / LLM</text>
+  <text data-container="external" x="968" y="1337" font-size="24" font-weight="400" fill="#20262E" text-anchor="middle">Embedding / OSS</text>
+  <rect id="delivery" x="28" y="1420" width="1144" height="90" rx="16" fill="#F0F2F5" stroke="#8B949E" stroke-width="3" stroke-dasharray="10 8"/>
+  <text data-container="delivery" x="600" y="1476" font-size="29" font-weight="500" fill="#20262E" text-anchor="middle">Docker Compose / Flyway / 发布脚本 / 健康检查</text>
+  </g>
+</svg>
