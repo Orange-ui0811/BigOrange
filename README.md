@@ -227,9 +227,12 @@ C 实现入口是本地 `CustomerKnowledge → RagBRedisStackRepository.customer
 
 ## 05 / 核心技术三：数据采集与持久化后台任务
 
-**业务问题：** 外部 API 会失败，进程可能中断，调度器也可能重复触发。只有定时器和进程内线程，无法说明任务是否完成或是否应重试。
-
-**技术设计：** Scheduler 按业务键入队；MySQL 条件 UPDATE 原子抢占，Spring 管理的线程池执行 Handler；心跳续租、结果落库、失败退避和过期恢复分别处理不同故障。
+推荐系统需要使用 GitHub 上的项目数据，并且项目的活跃度、README 和榜单都会不断变化，所以需要定期进行数据采集和更新。
+通过 Spring Scheduler 进行定时触发，通过 GitHub REST API 获取项目数据，经过处理后更新项目目录和榜单快照。
+设计了一个基于 MySQL 的持久化任务中心。Scheduler 触发之后，并不是直接执行整个采集过程，而是首先将任务写入 MySQL 的 system_task 表，并通过任务类型和业务键实现幂等入队。
+随后，Dispatcher 定期扫描已经到达执行时间的任务，默认每两秒扫描一次，每批最多扫描 20 条。
+在真正执行之前，通过带有任务状态条件的 UPDATE SQL 原子地抢占任务，只有数据库返回影响行数为 1，才说明当前 Worker 成功获得了任务执行权。
+成功抢占之后，再将任务提交给 Spring 管理的 Executor 线程池，由对应的 TaskHandler 完成 GitHub 数据采集、处理以及结果写入。
 
 ### 5.1 领取与执行
 
