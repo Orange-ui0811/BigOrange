@@ -1,299 +1,198 @@
-# OrangeVC — AI 创意服务交易平台
+# OrangeVC · 对话式开源项目推荐与 AI 开发实践平台
 
-> Vibe Coding 实践项目 · Java 21 / Spring Boot 3.3.5 + Vue 3 双前端 · 规则推荐、RAG 与对话式项目推荐
+OrangeVC 帮助学习者回答一个具体问题：**我想练一项技术，哪个开源项目值得做，依据是什么？** 用户可以浏览项目目录、AI 大赛和岗位能力参考，也可以让项目客服根据自己的目标筛选仓库。客服不仅要记住用户刚改了什么条件，还要说明推荐依据来自哪份资料、哪些条件尚未核实。
 
-OrangeVC 连接项目创作者、学习者与需求方，提供作品/需求市场、沟通交易和 AI 项目开发辅助。当前 main 已集成 Customer Agent 与 RAG-B，数据库迁移覆盖 V1–V46；代码合入不表示生产已启用，实际部署状态需检查目标环境。
+**从这里开始：** [客服如何决定何时搜索](#customer-b) · [客服 C 的探索模式](#customer-c) · [GitHub 采集与任务恢复](#tasks) · [本地运行](#run)
 
-## 总体架构
+![OrangeVC 项目客服验收界面：左侧为会话，中间展示 Java 条件、候选项目和待核实信息](docs/images/customer-b-acceptance.png)
+
+*本地界面验收截图，使用构造的 Java 示例项目。卡片分别显示已有分析和待核实条件；示例内容不代表真实仓库的评测结果。*
+
+## 系统架构
+
+后端是 **Java 21 + Spring Boot 模块化单体**：作品、推荐、客服和采集按职责组织，部署为一个应用。两个独立的 Vue 3 前端分别服务学习者和运营人员。
 
 ```mermaid
-flowchart TD
-  U["Vue 用户端 / 管理端"] --> API["Spring Boot：鉴权、业务与额度"]
-  API --> Catalog["新手与职业项目目录：采集、规则评分、发布"]
-  API --> Trend["趋势推荐：目录匹配 + 可选 A 版 RAG + LLM"]
-  API --> Customer["Customer Agent：任务、追问、上下文与受控工具"]
-  Customer --> B["B 版混合检索 / 可选 Reranker / 证据核验"]
-  API --> DB[("MySQL：业务、任务、会话、版本")]
-  Trend --> Redis[("Redis Stack：缓存与向量索引")]
-  B --> Redis
-  Trend --> Models["配置的模型服务"]
-  Customer --> Models
+flowchart TB
+  Web["Vue 用户端：发现、作品、项目客服"] --> API["Spring Boot：认证与 API"]
+  Admin["Vue 管理端：审核、采集、诊断"] --> API
+  API --> Content["作品发布与内容审核"]
+  API --> Agent["Customer Agent：任务状态与工具路由"]
+  API --> Jobs["采集与后台任务"]
+  GH["GitHub 项目与 README"] --> Jobs
+  Jobs --> DB[("MySQL：业务数据、知识原文与任务")]
+  Content --> DB
+  Agent --> DB
+  Agent --> RAG["RAG-B：候选召回与项目取证"]
+  RAG --> Index[("Redis 搜索与向量索引")]
+  Agent --> Model["模型服务：意图理解与回答生成"]
 ```
 
-## 在线地址
+### 一次作品发布，经过哪些层？
 
-| 入口 | 地址 |
-|------|------|
-| 用户端 | 由生产环境 HTTPS 域名配置 |
-| 管理后台 | 由生产环境 HTTPS 域名的 `/admin/` 路径提供 |
+用户保存草稿和提交审核是两个动作：用户端先发 `POST /app/work`，再发 `POST /app/work/{id}/submit`。鉴权拦截器识别调用者；Controller 接收 DTO，Service 检查作品归属和当前状态，Mapper 负责写库。前端拿到的是详情 VO，而不是数据库实体。这样即使绕开页面直接请求，能否修改或提交仍由后端决定。
 
-## 技术栈
+站内消息走另一条路径：[消息服务](orange-server/src/main/java/com/orangejd/server/service/impl/MessageServiceImpl.java)先写消息、更新会话，再通过 [WebSocket](orange-server/src/main/java/com/orangejd/server/websocket/WebSocketServer.java) 推给在线用户。实时推送用于及时提醒，历史消息以数据库记录为准。
 
-| 层 | 技术 |
-|------|------|
-| 后端框架 | Spring Boot 3.3.5 |
-| JDK | Java 21 |
-| ORM | MyBatis 3.0.3 |
-| 数据库 | MySQL 8.0 |
-| 缓存 | Redis Stack（Docker，含 RediSearch 模块） |
-| AI 框架 | Spring AI 1.0.0；客服支持 LangGraph4j 1.8.27 编排 |
-| LLM | 按业务配置；趋势/审核与客服可使用不同模型，客服默认 deepseek-flash |
-| Embedding | A 默认 bge-small-zh-v1.5（代码回退 512 维）；B 使用 bge-m3（1024 维，Gitee 或固定版本本地 Ollama） |
-| 实时通信 | WebSocket（消息 + 通知实时推送） |
-| 前端 | Vue 3.5 + Element Plus 2.14 + Vite 8.0 |
-| 安全 | JWT 双通道鉴权 + BCrypt + Turnstile 人机验证 |
-| 邮件 | QQ 邮箱 SMTP |
-| 部署 | Maven Fat JAR + Nginx 反向代理 + Docker Redis Stack |
+源码：[用户鉴权](orange-server/src/main/java/com/orangejd/server/interceptor/JwtTokenAppInterceptor.java) · [作品 API](orange-server/src/main/java/com/orangejd/server/controller/app/AppWorkController.java) · [作品服务](orange-server/src/main/java/com/orangejd/server/service/impl/WorkServiceImpl.java)
 
-## 项目结构
+<a id="customer-b"></a>
 
-```
-OrangeVC
-├── orange-common/     共享工具：Result、PageResult、JwtUtil、BaseContext、异常类
-├── orange-pojo/       数据模型：Entity、DTO、VO
-├── orange-server/     后端服务：Controller、Service、Mapper、Task、Config、AI
-├── orange-web/         用户端前端（Vue 3 + Element Plus）
-├── orange-admin/      管理后台前端（Vue 3 + Element Plus）
-├── docs/               项目文档 + 开发日志 + 部署指南
-└── scripts/            构建、公开导出与服务器服务模板
+## 客服 B：从一句话到有依据的推荐
+
+**什么时候可以开始搜？** 在推荐任务里，「我想找个项目」通常会触发追问；已有主题、语言，或已确认的功能／目标要求之一，就具备了初步搜索依据。它并非凑齐固定数量的字段就搜索：未解决的条件冲突优先澄清，普通待答问题可由用户选择「先看候选」跳过；用户只要求记录，或任务已暂停时，不会直接发起检索。首次遇到会显著影响筛选的问题，也可以先问一次。具体判断在 [CustomerTaskService](orange-server/src/main/java/com/orangejd/server/customer/CustomerTaskService.java)。
+
+```mermaid
+flowchart LR
+  M["本轮消息 + 当前任务"] --> I["理解意图、解析指代、合并条件"]
+  I --> Gate{"这轮要做什么？"}
+  Gate --> Q["记录条件或追问"]
+  Gate --> D["回答问题、查看详情或比较"]
+  Gate --> R["可搜索：召回候选"]
+  R --> E["在候选项目内取证并核验"]
+  E --> A["展示候选、依据和待确认项"]
 ```
 
-## 功能模块
+**多轮记忆不是拼接聊天记录。** 以三次连续输入为例，后端保留当前任务的条件、来源原话和修改前后的版本。「改成 Java」只替换语言，不应抹掉上一轮提出的 MCP 要求。
 
-### 核心业务
-
-| 阶段 | 内容 | API 数 |
-|------|------|--------|
-| 账号体系 | 注册/登录/改密/忘记密码，邮箱验证码 + BCrypt + Turnstile | 8 |
-| 分类管理 | 15 个 Topic 分类（中英对照，含 topicName） | 5 |
-| 内容发布 | 作品/需求发布 + 审核状态机 + 编辑保存 | 22 |
-| 内容发现 | 市场浏览 + 收藏 + 评论 + 浏览历史 + 作者主页 | 15 |
-| 沟通协商 | 会话 + 消息 + 通知 + WebSocket 实时推送 | 10 |
-| 交易闭环 | 报价 + 订单 + 支付阶段 + 交付验收 | 15 |
-| 管理端 | 用户管理 + 订单管理 + 统计仪表盘 | 8 |
-| 定价管理 | AI 服务定价 MySQL 存储 + 变更审计日志 | 2 |
-
-### AI 增强
-
-| 功能 | 说明 |
-|------|------|
-| RAG 知识库 | Spring AI VectorStore + 中文翻译 README + 自动采集 + 向量检索 |
-| 趋势分析 | 四维画像 + DeepSeek 个人化推荐 + 自由提问 |
-| GitHub 榜单 | 15 Topic × 3 时段（全时段/本周涨星/本周新增），周一自动爬取 + 中文翻译 |
-| Topic 知识图谱 | ECharts 力导向图 + 14 节点热度分析 |
-| 方案设计 | AI 六阶段项目规划（想法→需求→标准→风险→任务→岗位匹配） |
-| 工作能力参考 | 方向/岗位浏览 + Markdown 详情 + 投稿 |
-| AI 自动审核 | DeepSeek 多模态审核 + 飞书通知 |
-| 富文本编辑 | 详情 HTML 渲染 + 图片上传 |
-
-## 推荐系统架构（Recommendation System）
-
-以下描述 main 中的实现。推荐系统的统一技术入口是 [RECOMMENDATION_SYSTEM.md](docs/RECOMMENDATION_SYSTEM.md)，实验数据和效果边界见 [RECOMMENDATION_EVALUATION.md](docs/RECOMMENDATION_EVALUATION.md)。
-
-| 场景 | 推荐对象与依据 | 当前状态 |
-|---|---|---|
-| 新手项目 | 仓库语言、README、启动依赖、活跃度、技术分及编辑评分 | 目录、规则评分与发布/周选流程已实现 |
-| 职业成长 | 岗位相关性、能力证明、技术覆盖、作品完整性和面试价值 | 目录与多维规则评分已实现 |
-| 趋势推荐 A | 显式用户输入、已发布目录、图谱与可选 A 版 RAG | `POST /app/trend/analyze-v2`；LLM 生成建议并绑定真实候选来源 |
-| Customer Agent B | 对话需求、项目状态、B 检索、用途/学习适配与原文证据 | 会话、追问、比较、条件修改与核验已实现；默认关闭 |
-
-项目质量评分由人工设计规则计算，不是用户行为训练模型；新手编辑维度还可能来自模型富化/人工维护并经过规则校准。趋势中的主题匹配、语言奖励与客服的硬约束处理各有边界，详见技术说明。
-
-客服推荐流程为：理解需求与历史 → 查询计划和候选召回 → 用途与条件检查 → 项目排序/去重 → 限定项目取证 → 引用及需求核验 → 最多三个候选与后续追问。B 检索使用向量、正文词法和名称路线；名称单独命中不能充当正文证据。可选远程 Reranker 在失败时整体保留原排序。
-
-当前具备内容匹配、规则评分、混合召回、显式偏好和可选语义重排。协同过滤、行为训练的 Learning-to-Rank、训练双塔未作为这些路径的已实现算法。项目质量分、匹配分、RRF、模型重排分及生成评分不能直接混用。新 README 过滤/知识单元准备仍属实验链路，尚未证明可替代现有 B 链路。
-
-新安装的默认开关：
-
-```dotenv
-CUSTOMER_ENABLED=false
-RAG_B_ENABLED=false
-RAG_B_RERANK_ENABLED=false
-CUSTOMER_ALL_AUTHENTICATED_USERS=false
+```mermaid
+flowchart LR
+  A["找 Python 的 Agent 项目"] --> S1["语言 Python；主题 Agent"]
+  S1 --> B["还要支持 MCP"]
+  B --> S2["保留主题与语言；新增 MCP"]
+  S2 --> C["把语言改成 Java"]
+  C --> S3["语言 Java；保留 Agent、MCP"]
 ```
 
-白名单、执行引擎、模型、限额以 [application.yml](orange-server/src/main/resources/application.yml) 与目标环境配置为准；不会覆盖已有本地环境变量。
+会话按任务组织最近消息、摘要和关键原话；必要时回查历史。候选列表也有自己的记录，后续的「第二个」需要绑定到此前展示的列表。LEGACY 与 LangGraph4j 两种执行路径复用业务步骤；持久化任务和检查点不等于支持在任意一行代码处断点重放。源码：[会话编排](orange-server/src/main/java/com/orangejd/server/customer/CustomerConversation.java) · [需求更新](orange-server/src/main/java/com/orangejd/server/customer/CustomerRequirementService.java) · [推荐步骤](orange-server/src/main/java/com/orangejd/server/customer/CustomerRecommendationSteps.java)
 
-| 功能 | 关键代码入口 |
-|---|---|
-| 项目质量与发布资格 | [BeginnerProjectScorer](orange-server/src/main/java/com/orangejd/server/service/BeginnerProjectScorer.java)、[BeginnerEditorialPolicy](orange-server/src/main/java/com/orangejd/server/service/BeginnerEditorialPolicy.java)、[CareerProjectScorer](orange-server/src/main/java/com/orangejd/server/service/CareerProjectScorer.java) |
-| 趋势候选及 A 检索 | [TrendV2Analyzer](orange-server/src/main/java/com/orangejd/server/service/TrendV2Analyzer.java)、[TrendContextBuilder](orange-server/src/main/java/com/orangejd/server/service/TrendContextBuilder.java) |
-| B 检索、实际正文融合与重排 | [RagBSearchService](orange-server/src/main/java/com/orangejd/server/ragb/service/RagBSearchService.java)、[RagBProjectEvidenceScorer](orange-server/src/main/java/com/orangejd/server/ragb/retrieval/RagBProjectEvidenceScorer.java)、[RagBReranker](orange-server/src/main/java/com/orangejd/server/ragb/retrieval/RagBReranker.java) |
-| 客服项目与流程 | [CustomerProjects](orange-server/src/main/java/com/orangejd/server/customer/CustomerProjects.java)、[CustomerRecommendationSteps](orange-server/src/main/java/com/orangejd/server/customer/CustomerRecommendationSteps.java) |
+### RAG-B：找到项目和证明项目满足条件，是两次检索
 
-## 其他功能
+```mermaid
+flowchart TB
+  Doc["README 等项目资料"] --> Ch["按文档结构分块"]
+  Ch --> Enc["bge-m3：1024 维向量"]
+  Ch --> Body["正文和项目名称字段"]
+  Enc --> Idx[("版本化索引")]
+  Body --> Idx
+  Ask["本轮查询"] --> Recall["向量 / 正文词法 / 名称召回"]
+  Idx --> Recall
+  Recall --> Rank["融合、过滤与可选重排"]
+  Rank --> Pick["按用途选择候选项目"]
+  Pick --> Scope["按候选文档 ID 再检索原文"]
+  Scope --> Check["核验引用与需求，输出最多三个候选"]
+```
 
-| 功能 | 说明 |
-|------|------|
-| 交易模式开关 | 管理端一键切换免费/交易模式 |
-| 邮箱绑定 | 一邮箱一号，侵权追溯 + 唯一索引 |
-| 忘记密码 | 邮箱验证码重置 |
-| Turnstile | Cloudflare 人机验证注册防护 |
-| 🍊 Segments | 配额消费 + 充值码兑换 + 在线支付 |
-| 使用指南 | 侧边栏像素橙子气泡，6 表情 × 23 路由自适应 |
+向量检索找语义相近的描述；词法检索补足 MCP 一类精确术语；名称用于找到被点名的仓库。HNSW 混合路径按**各通道名次**而非原始相似度融合正文：令 `R(r) = 1/(60+r)`（未召回为 0），正文分为 `R(向量名次) + 0.2 × R(词法名次) + 明确点名奖励 0.1`。两条正文通道都没命中时，正文分为 0。可选 Reranker 超时或返回不完整时保留原排序。
 
-## 快速开始
+**为什么还要取证？** 假设用户需要「Java、支持 MCP、能本地部署」，如下是核验示意，不是真实仓库的评测：
 
-### 环境要求
+```mermaid
+flowchart LR
+  J["仓库语言元数据是 Java"] --> J1["语言条件有依据"]
+  M["README 有 MCP 配置与用法"] --> M1["MCP 条件有原文可引"]
+  L["只有仓库名包含 Local"] --> L1["本地部署仍待核实"]
+```
 
-- JDK 21+
-- MySQL 8.0
-- Redis Stack（Docker，端口 6380/6379）
-- Maven 3.x
-- Node.js 22（与 CI 保持一致）
+即使仓库排在第一，也不能把相关性分数当作功能证明。实现：[Redis 检索](orange-server/src/main/java/com/orangejd/server/ragb/retrieval/RagBRedisStackRepository.java) · [实际正文融合公式](orange-server/src/main/java/com/orangejd/server/ragb/retrieval/RagBProjectEvidenceScorer.java) · [需求核验](orange-server/src/main/java/com/orangejd/server/customer/CustomerRequirementMatcher.java)。新手／职业项目的规则评分、趋势推荐 A 与客服 B 是不同路径，详见[推荐系统说明](docs/RECOMMENDATION_SYSTEM.md)。
 
-### 本地启动
+<a id="customer-c"></a>
 
-推荐使用 Docker Compose（无需在宿主机安装 JDK、Maven、MySQL 或 Redis）：
+## 客服 C：区分探索、定向搜索和澄清（本地原型）
+
+B 版解决「如何给出可核验的推荐」；C 版进一步处理「用户只有一个模糊方向时，应该怎么帮他找」。**本节描述本地开发版本，C 的实现未包含在本 README 所在分支中，不能用下方快速启动命令复现 C。**
+
+| 用户怎么说 | C 的路由 | 系统为什么这样做 |
+| --- | --- | --- |
+| 「我刚学 Python，先给我看看」 | 探索（EXPLORE） | 语言和经验足以先看一批候选，不必为了开始浏览就硬编一个功能目标。 |
+| 「找一个能把 PDF 转成 Markdown 的工具」 | 定向（TARGETED） | 已有具体用途，可以围绕该功能查资料，逐项核对证据。 |
+| 修改要求后出现互斥的硬条件 | 澄清（CLARIFY） | 先确认冲突项，保留已经明确的其他条件，不替用户做取舍。 |
+
+原型按搜索范围选择本地资料或可选的 GitHub 在线检索。它分批核对「项目 × 要求」，遇到关键条件证据不足时，会在时间和次数预算内补查；仍无证据就标为未知。限定「只看本地」时，不会因为结果不足就转去 GitHub。C 不计入下文的 B 版验收数据。
+
+<a id="tasks"></a>
+
+## GitHub 采集：应用重启后，谁来接手未完成的任务？
+
+榜单采集不是在网页请求中同步完成。调度器按业务键入队，Worker 从 MySQL 的 `system_task` 条件抢占到期任务，再在任务线程池调用对应 Handler。榜单刷新代码默认上海时区周一 02:00，实际以环境配置为准；启动时还会检查本周快照是否缺失。不要把榜单的时间当作所有采集任务的时间。
+
+```mermaid
+flowchart LR
+  Clock["定时刷新"] --> Queue[("MySQL 任务表")]
+  Missing["启动时缺少快照"] --> Queue
+  Queue --> Worker["Worker 抢占并续租"]
+  Worker --> Handler["榜单处理器"]
+  Handler --> Source["读取 GitHub 数据，更新快照"]
+  Handler --> Report["记录结果或失败原因"]
+```
+
+下图是单条任务的生命周期。等待重试是可恢复状态，不等于最终失败：
+
+```mermaid
+stateDiagram-v2
+  [*] --> PENDING
+  PENDING --> RUNNING: 到期并抢占成功
+  RUNNING --> SUCCEEDED: 完成
+  RUNNING --> RETRY_WAIT: 可重试失败或租约过期
+  RETRY_WAIT --> RUNNING: 到期后重新抢占
+  RUNNING --> FAILED: 次数耗尽或无处理器
+  PENDING --> CANCELLED: 取消
+  RETRY_WAIT --> CANCELLED: 取消
+  RUNNING --> CANCELLED: 执行器处理取消请求
+```
+
+业务键用于抑制重复入队，条件更新用于避免多个 Worker 同时领取同一条待办；心跳续租，异常退出后过期任务可被重新领取。可重试失败按退避时间调度。这提供的是**恢复与重试**，不是对外部副作用「恰好一次」的保证。
+
+源码：[榜单调度](orange-server/src/main/java/com/orangejd/server/task/LeaderboardRefreshTask.java) · [任务执行与心跳](orange-server/src/main/java/com/orangejd/server/foundation/task/SystemTaskService.java) · [状态转换 SQL](orange-server/src/main/java/com/orangejd/server/foundation/task/SystemTaskMapper.java) · [为什么先用 MySQL 队列](docs/adr/0002-持久化后台任务.md)
+
+## 部署与技术取舍
+
+| 设计 | 为什么这样选 | 边界 |
+| --- | --- | --- |
+| [模块化单体](docs/adr/0001-采用模块化单体.md) + MyBatis | 两个前端共享一套领域逻辑；任务抢占、范围过滤等关键 SQL 可以直接审查。 | 模块按代码划分，不宣称为独立微服务。 |
+| MySQL + Redis 搜索索引 | MySQL 保存原文和业务状态；Redis 负责可重建的检索结构。 | 切换嵌入模型需要相容的索引，不能混用不同模型的向量。 |
+| 条件编排 + 受控工具 | 同一会话可选择追问、比较或推荐，限定何时能调用检索、能读取哪些项目。 | 模型不负责裁定权限，排序不能替代证据核验。 |
+| [Flyway 迁移](docs/adr/0003-Flyway唯一结构来源.md) | 数据结构随版本演进，空库初始化和旧库升级使用同一套迁移。 | 回退应用包不会撤销已执行的数据库变更。 |
+
+本地 Compose 使用 Redis Stack 容器；[生产运维手册](docs/当前生产部署与运维手册.md)记录的是 Nginx 提供 Vue 静态资源并反向代理到由 systemd 管理的 Java 应用，Redis 8 作为系统服务运行。这是两种部署方式，不要求生产照搬本地容器。发布与回退路径如下：
+
+```mermaid
+flowchart LR
+  Build["构建：JAR + 两端静态资源"] --> Backup["备份现有版本与数据库"]
+  Backup --> Install["安装发布包并重启应用"]
+  Install --> Migrate["应用启动：Flyway 校验与迁移"]
+  Migrate --> Smoke["检查健康、页面与关键接口"]
+  Smoke -->|异常| Recover["按影响范围回退应用或恢复数据库"]
+```
+
+入口：[构建脚本](scripts/build-release.sh) · [安装脚本](scripts/install-release.sh) · [首次部署指南](docs/GitHub克隆与服务器数据库部署.md)
+
+<a id="run"></a>
+
+## 本地运行
+
+安装 Docker（含 Compose），在仓库根目录执行：
 
 ```bash
 cp .env.local.example .env.local
 docker compose --env-file .env.local -f compose.local.yml up -d
 ```
 
-本地 Compose 使用独立端口，避免与其他开发实例冲突：用户端
-`http://localhost:15173`、管理端 `http://localhost:15174/admin/`、后端及
-Swagger `http://localhost:18080/swagger-ui/index.html`。停止服务使用：
+打开[用户端](http://localhost:15173)、[管理端](http://localhost:15174/admin/)或 [Swagger](http://localhost:18080/swagger-ui/index.html)。停止服务用 `docker compose --env-file .env.local -f compose.local.yml down`。
 
-```bash
-docker compose --env-file .env.local -f compose.local.yml down
-```
+**能打开首页不代表已启用 AI。** 新环境默认关闭 `CUSTOMER_ENABLED`、`RAG_B_ENABLED`、`RAG_B_RERANK_ENABLED` 和 `CUSTOMER_ALL_AUTHENTICATED_USERS`。体验客服 B 还需配置访问账号、模型凭据和可用的 B 索引；密钥仅放本地环境文件。参见[配置示例](.env.local.example)、[应用配置](orange-server/src/main/resources/application.yml)和[集成说明](docs/releases/2026-11-02-customer-ragb-integration.md)。
 
-需要邮件、AI、GitHub 或 Turnstile 功能时，在 `.env.local` 中填入对应密钥；
-不配置时不影响核心页面、数据库与登录功能启动。
+## 验证与已知边界
 
-手动启动方式：
+下表来自 [2026-11-02 客服 B 与 RAG-B 集成验收记录](docs/releases/2026-11-02-customer-ragb-integration.md)，不是本次文档修改重新跑出的结果。
 
-```bash
-# 1. Redis Stack
-docker start redis-stack || docker run -d --name redis-stack -p 6380:6379 -p 8002:8001 redis/redis-stack:latest
+| 验证对象 | 已有证据 | 不应据此推断 |
+| --- | --- | --- |
+| 后端与状态持久化 | 1058 项中 1053 通过，5 项条件未启用，0 失败／错误；隔离 MySQL、Redis Stack 参与测试。 | 220 次模拟模型对话用于验证状态与资源释放，不代表真实模型吞吐量。 |
+| 用户端／管理端 | 分别通过 164／5 项单测；18 项 Playwright 用例通过，使用 API 替身。 | 未启用的真实身份云端验收不计为通过。 |
+| 数据库演进 | 在隔离库验证空库迁移至 V46、备份恢复后升级及重复迁移。 | 不代表生产数据库已经升级或做过同样演练。 |
 
-# 2. 数据库（只创建空库，应用启动后由 Flyway 执行 V1 到最新版本）
-mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS orangejd CHARACTER SET utf8mb4"
-
-# 3. 后端。仅在空库第一次启动时提供一次性管理员凭据
-export ORANGE_ADMIN_BOOTSTRAP_USERNAME=owner
-export ORANGE_ADMIN_BOOTSTRAP_PASSWORD='replace-with-a-strong-password'
-cd <repository-root>
-mvn install -DskipTests
-cd orange-server
-mvn spring-boot:run -Dspring-boot.run.profiles=dev
-
-# 4. 用户端
-cd orange-web && npx vite --host
-
-# 5. 管理后台
-cd orange-admin && npx vite --host
-```
-
-### 访问地址
-
-| 服务 | 地址 |
-|------|------|
-| 后端 API | http://localhost:8080 |
-| Swagger 文档 | http://localhost:8080/swagger-ui/index.html |
-| 用户端 | http://localhost:5173 |
-| 管理后台 | http://localhost:5174/admin/ |
-
-### 本地开发测试账号
-
-仓库不再内置固定管理员账号。空库首次启动时通过
-`ORANGE_ADMIN_BOOTSTRAP_USERNAME` 和 `ORANGE_ADMIN_BOOTSTRAP_PASSWORD`
-创建管理员；创建成功后应从环境文件删除这两个值。普通用户仍通过注册流程创建。
-
-需要恢复已加密的协作数据库时，按
-`local-deploy/database/README.md` 操作。仓库不保存数据库明文或解密私钥。
-
-本地 `dev` 环境不要求配置 SMTP。点击“获取验证码”后，在后端日志中查找
-`[仅本地开发] 邮箱验证码`；生产环境仍使用真实邮件发送，不会输出明文验证码。
-
-## 生产部署
-
-从 GitHub 克隆、初始化数据库、构建发布包和回滚的完整指南见
-`docs/GitHub克隆与服务器数据库部署.md`；Cloudflare 与 HTTPS 见
-`docs/Cloudflare域名与HTTPS接入手册.md`；支付门禁见
-`docs/ePay订单支付接入与服务器交接手册.md`。生产变量从 `.env.prod.example`
-复制到服务器密钥文件，不要把真实值写回仓库。
-
-```bash
-# 发布前验证与构建
-VITE_TURNSTILE_SITE_KEY='PUBLIC_SITE_KEY' \
-VITE_LEGAL_OPERATOR='运营主体全称' \
-VITE_LEGAL_CONTACT_EMAIL='网站公示的联系邮箱' \
-VITE_LEGAL_REGISTERED_ADDRESS='运营主体注册地址' \
-VITE_LEGAL_CREDIT_CODE='统一社会信用代码' \
-VITE_LEGAL_ICP_RECORD='ICP备案号' \
-VITE_LEGAL_PUBLIC_SECURITY_RECORD='公安备案号（取得后填写）' \
-VITE_OFFICIAL_SITE_URL='https://orangevf.com' \
-./scripts/build-release.sh
-
-# 发布前备份（密码通过环境变量或密钥管理系统注入）
-MYSQL_PASSWORD='从密钥管理系统读取' BACKUP_DIR=/data/backups/orangejd ./backup.sh
-
-# 上传发布包后，由统一安装脚本备份、切换并健康检查
-./scripts/install-release.sh /home/admin/orangejd-release.tar.gz '发布包SHA256'
-```
-
-### 关键配置
-
-```bash
-# 必填变量；完整清单见 .env.prod.example
-export MYSQL_PASSWORD='随机数据库密码'
-export REDIS_PASSWORD='随机 Redis 密码'
-export JWT_ADMIN_SECRET=$(openssl rand -base64 48)
-export JWT_APP_SECRET=$(openssl rand -base64 48)
-export ALLOWED_ORIGINS='https://example.com,https://admin.example.com'
-export TURNSTILE_SECRET_KEY='CloudflareKey'
-```
-
-### Nginx 配置要点
-
-```nginx
-location / { try_files $uri /index.html; }
-location = /robots.txt { try_files $uri =404; }
-location = /sitemap.xml { try_files $uri =404; }
-location = /.well-known/security.txt { try_files $uri =404; }
-location /api/ { proxy_pass http://127.0.0.1:8080/; }
-location /ws/ { proxy_pass http://127.0.0.1:8080; proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade"; }
-location ^~ /admin { alias /data/orangejd/web-dist/admin; try_files $uri /admin/index.html; }
-```
-
-生产站点开放注册前，必须使用真实主体和备案信息完成用户端构建，部署仓库根目录
-`nginx.conf` 中的安全响应头，并确认 `/market` 可公开浏览、未知前端路由显示 404 页面。
-不要使用“团队”“待补充”或示例邮箱作为生产主体信息。
-
-## AI 功能配置
-
-### AI 自动审核
-
-管理端开启「AI 托管」后，新提交进入持久化 AI 审核任务。只有高置信度结果自动处理并发放奖励，其他结果进入人工审核。
-
-### AI 趋势分析
-
-四维画像表单 + Topic 全景图 + RAG 知识库检索增强 + AI 个人化推荐。
-
-### GitHub 榜单爬取
-
-每周一、周四北京时间 08:00 自动刷新。翻译失败进入持久化重试等待，不占住工作线程，
-应用重启后可继续。
-
-### 换 AI 模型
-
-修改 `/etc/orangejd/orangejd.env` 中的 `AI_TREND_MODEL`、`AI_AUDIT_MODEL` 或 `AI_EMBEDDING_MODEL`，再通过 systemd 重启应用。
-
-## 项目文档
-
-| 文档 | 路径 |
-|------|------|
-| 推荐系统技术说明（统一入口） | [docs/RECOMMENDATION_SYSTEM.md](docs/RECOMMENDATION_SYSTEM.md) |
-| 推荐实验、验收与限制 | [docs/RECOMMENDATION_EVALUATION.md](docs/RECOMMENDATION_EVALUATION.md) |
-| GitHub 克隆与生产部署 | `docs/GitHub克隆与服务器数据库部署.md` |
-| Cloudflare 域名与 HTTPS | `docs/Cloudflare域名与HTTPS接入手册.md` |
-| ePay 接入与服务器交接 | `docs/ePay订单支付接入与服务器交接手册.md` |
-| 系统架构设计说明书 | `docs/OrangeJD系统架构设计说明书.md` |
-| 架构治理实施说明 | `docs/架构治理实施说明.md` |
-| 前端 UI 设计规范 | `docs/OrangeJD前端UI设计规范.md` |
-| 数据库迁移 | `orange-server/src/main/resources/db/migration/` |
+可直接阅读[多轮对话回归](orange-server/src/test/java/com/orangejd/server/customer/CustomerGraphConversationRegressionTest.java)、[会话持久化测试](orange-server/src/test/java/com/orangejd/server/customer/CustomerGraphPersistenceTest.java)和[任务执行测试](orange-server/src/test/java/com/orangejd/server/foundation/task/SystemTaskServiceTest.java)。[推荐效果评测](docs/RECOMMENDATION_EVALUATION.md)单列了样本与比较口径：当前没有证据表明这组融合权重普遍最优，也没有把用户行为训练的排序模型列为已实现能力。
 
 ## License
 
