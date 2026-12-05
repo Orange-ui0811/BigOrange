@@ -326,7 +326,11 @@ stateDiagram-v2
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/architecture/deployment-comparison-light.svg">
   <img alt="左侧为本地五服务 Docker Compose，右侧为生产 Linux 运维方案；区分浏览器直连与 Nginx 代理" src="docs/assets/architecture/deployment-comparison.svg" width="100%">
 </picture>
-
+前端构建后生成的静态文件由 Nginx 提供访问，用户发起的 API 请求和 WebSocket 请求通过 Nginx 反向代理到 Spring Boot 后端，后端以 JAR 包的形式运行，并通过 systemd 进行进程管理。
+在版本更新方面，通过发布脚本完成后端构建、前端构建、发布包校验、应用备份和服务更新。
+数据库结构则通过 Flyway 进行版本管理。例如后续新增一个业务表或者增加一个字段，不需要开发人员每次手动登录服务器修改数据库，而是通过新增版本迁移文件，使数据库结构能够跟随应用版本进行演进。
+发布完成之后，再通过健康检查验证后端服务、MySQL 和 Redis 等关键依赖是否正常。
+这样就形成了从本地开发、业务实现到生产部署和持续版本更新的一套完整工程流程。
 - 本地五个容器是 web、admin、backend、mysql、redis；浏览器从 Vite 获取页面后，自行向映射的后端地址发请求，不由 Vue 静态服务执行请求。
 - 生产图依据运维手册，Nginx 提供静态资源并代理 API/WS，systemd 管理 JAR；本次没有实时验证生产机器。
 - MySQL/Redis 的存储卷、原生系统服务和应用文件备份分别有不同生命周期；安装脚本备份应用文件，不自动备份或回滚数据库。
