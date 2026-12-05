@@ -80,9 +80,7 @@ flowchart LR
   vo --> vue
 ```
 
-- **请求与响应：** Spring MVC 将 JSON 绑定到 DTO；Service 处理业务，MyBatis 映射 Entity 与数据库记录，VO / Result 返回页面所需数据。图中响应箭头省略逐层返回，不表示 MySQL 直接生成 VO。
-- **草稿与审核：** `POST /app/work` 保存 DRAFT；`POST /app/work/{id}/submit` 另外检查归属和状态，再提交审核。
-- **身份与权限：** JWT 恢复身份，Service 再校验业务权限；客户端不能通过传入另一个用户 ID 获得他人的作品操作权限。
+用户在前端填写作品信息之后，Vue 通过 Axios 向后端发送 HTTP 请求，同时携带用户登录时获取的 JWT。请求到达后端后，首先经过 JWT 拦截器进行身份验证。验证成功后，服务端获取当前用户的身份信息，再进入对应的 Controller。Controller 主要负责接收请求参数，通过 Spring MVC 将 JSON 请求绑定到 DTO 对象，然后调用 Service 层执行具体的业务逻辑。完成业务校验后，通过 MyBatis Mapper 执行 SQL，将数据写入 MySQL，最后通过 VO 和统一的 Result 对象向前端返回结果。
 
 源码：[Controller](orange-server/src/main/java/com/orangejd/server/controller/app/AppWorkController.java) · [Service](orange-server/src/main/java/com/orangejd/server/service/impl/WorkServiceImpl.java) · [Mapper](orange-server/src/main/java/com/orangejd/server/mapper/WorkMapper.java) · [DTO](orange-pojo/src/main/java/com/orangejd/pojo/dto/WorkCreateDTO.java) · [Entity](orange-pojo/src/main/java/com/orangejd/pojo/entity/Work.java) · [VO](orange-pojo/src/main/java/com/orangejd/pojo/vo/WorkDetailVO.java)
 
